@@ -108,9 +108,9 @@ function drawNav() {
   const signedIn = Boolean(store.profile);
   const query = location.hash.startsWith("#/search/") ? decodeURIComponent(location.hash.slice(9)) : "";
   document.getElementById("nav").innerHTML = `<nav class="nav">
-    <div class="nav-left">${sideToggle()}<a class="brand" href="#/" aria-label="AfterHours home">${wordmark()}</a></div>
+    <div class="nav-left">${sideToggle()}<a class="brand" href="#/" aria-label="Wear.AfterHours home">${wordmark()}</a></div>
     <div class="nav-cats" aria-label="Categories">${liveCategories().slice(0, 5).map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Shop all</a></div>
-    <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search sarees, tees and more" aria-label="Search products" value="${esc(query)}"></form>
+    <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search graphic tees" aria-label="Search products" value="${esc(query)}"></form>
     <div class="links">
       <a class="icon-link search-link" href="#/search/" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg></a>
       <a class="icon-link" href="#/wishlist" aria-label="Wishlist">${HEART}<b class="wish-count">${wish.size || ""}</b></a>
@@ -166,15 +166,15 @@ function drawFooter() {
   const s = store.settings;
   document.getElementById("footer").innerHTML = `<div class="foot">
     <div class="foot-brand">${wordmark()}
-      <p class="muted">${esc(store.settings.home_layout?.footer_text || "Sarees for every celebration, custom tees printed after you order, and more on the way.")}</p>
-      ${s.business_address ? `<p class="muted small">AfterHours, ${esc(s.business_address)}</p>` : ""}
+      <p class="muted">${esc(store.settings.home_layout?.footer_text || "Original graphic tees for night people, printed after you order. A new design drops every day.")}</p>
+      ${s.business_address ? `<p class="muted small">Wear.AfterHours™, ${esc(s.business_address)}</p>` : ""}
     </div>
-    <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a></nav>
+    <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a><a href="tees/">All tees, one page</a></nav>
     <nav class="foot-col" aria-label="Help"><strong>Help</strong><a href="#/orders">My orders</a><a href="#/help">Contact us</a>
       <a href="privacy.html">Privacy Policy</a>
       ${s.instagram_url ? `<a href="${esc(s.instagram_url)}" target="_blank" rel="noopener">Instagram</a>` : ""}
     </nav>
-    <p class="foot-legal muted small">© ${new Date().getFullYear()} AfterHours. Pay by ${esc(paymentText())}.</p>
+    <p class="foot-legal muted small">© ${new Date().getFullYear()} Wear.AfterHours™. Pay by ${esc(paymentText())}.</p>
   </div>`;
 }
 
@@ -193,7 +193,7 @@ const trustItems = () => [
   ["Safe Google sign-in", "We never see or store your Google password."],
 ];
 
-const trustStrip = () => `<section class="trust" aria-label="Why shop with AfterHours">${trustItems().map(([title, text]) => `<div><strong>${title}</strong><span class="muted">${text}</span></div>`).join("")}</section>`;
+const trustStrip = () => `<section class="trust" aria-label="Why shop with Wear.AfterHours">${trustItems().map(([title, text]) => `<div><strong>${title}</strong><span class="muted">${text}</span></div>`).join("")}</section>`;
 
 /* ---------- catalogue pieces ---------- */
 const visible = () => store.products.filter((p) => p.status !== "hidden");
@@ -211,7 +211,9 @@ function card(p) {
   const first = p.colors?.[0];
   let art;
   if (printed) {
-    art = `<div class="flip tee-flip"><div class="side a">${tee(p, "back", false, first?.hex)}</div><div class="side b">${tee(p, "front", false, first?.hex)}</div></div>`;
+    // With a model photo, hovering the card shows the tee being worn; otherwise it flips to the chest print.
+    const reveal = p.model_image ? `<img class="photo" src="${esc(p.model_image)}" alt="" loading="lazy">` : tee(p, "front", false, first?.hex);
+    art = `<div class="flip tee-flip"><div class="side a">${tee(p, "back", false, first?.hex)}</div><div class="side b${p.model_image ? " on-model" : ""}">${reveal}</div></div>`;
   } else {
     const second = [...(first?.images || []), ...(p.gallery || [])][1];
     art = second
@@ -262,7 +264,7 @@ function lookbook(layout) {
   return `<section class="section">
     <div class="head center"><span class="kicker">Lookbook</span><h2>${esc(layout.lookbook_title || "Worn after hours")}</h2></div>
     <div class="lookbook" tabindex="0" aria-label="Lookbook photos">${photos.map((ph) => {
-      const img = `<img src="${esc(ph.src)}" alt="${esc(ph.caption || "AfterHours lookbook photo")}" loading="lazy">`;
+      const img = `<img src="${esc(ph.src)}" alt="${esc(ph.caption || "Wear.AfterHours lookbook photo")}" loading="lazy">`;
       const inner = `${img}${ph.caption ? `<span class="look-cap">${esc(ph.caption)}</span>` : ""}`;
       return ph.link ? `<a class="look" href="${esc(ph.link)}">${inner}</a>` : `<figure class="look">${inner}</figure>`;
     }).join("")}</div>
@@ -271,13 +273,13 @@ function lookbook(layout) {
 
 function howItWorks() {
   const steps = [
-    ["Choose", "Pick from sarees, custom tees and more, in your colour and size."],
+    ["Choose", "Pick a graphic, your colour and your size."],
     ["We confirm", "We check your order and accept it, usually the same day."],
-    ["We prepare it", "Pieces are checked and packed. Tees are printed just for you."],
+    ["We print it", "Your tee is printed just for you, then checked and packed."],
     ["Delivered", "Track every step from your orders page until it arrives."],
   ];
   return `<section class="section">
-    <div class="head center"><span class="kicker">How it works</span><h2>From our hands to yours</h2></div>
+    <div class="head center"><span class="kicker">How it works</span><h2>Printed for you, not for a shelf</h2></div>
     <ol class="steps">${steps.map(([t, d], i) => `<li><span class="step-no">${i + 1}</span><h3>${t}</h3><p class="muted">${d}</p></li>`).join("")}</ol>
   </section>`;
 }
@@ -308,7 +310,7 @@ function hero(layout) {
   const tile = (p, cls) => (p ? `<a class="hero-tile ${isPrinted(p) ? "tile-tee" : "tile-saree"} ${cls}" href="#/p/${esc(p.slug)}">
       <div class="hero-pic">${isPrinted(p) ? tee(p, "back", true, p.colors?.[0]?.hex) : productArt(p, { eager: true })}</div>
       <span class="hero-label"><small>${esc(categoryOf(p).name)}</small><b>${esc(p.name)}</b><em>${money(p.price_inr)}</em></span>
-    </a>` : `<a class="hero-tile tile-saree ${cls}" href="#/shop"><div class="hero-pic">${sareeArt("#8C1C2B")}</div><span class="hero-label"><small>New in</small><b>Arriving soon</b></span></a>`);
+    </a>` : `<a class="hero-tile tile-tee ${cls}" href="#/shop"><div class="hero-pic">${tee({}, "back", true, "#111114")}</div><span class="hero-label"><small>New in</small><b>Arriving soon</b></span></a>`);
   const cats = liveCategories().slice(0, 2);
   return `<section class="hero">
     <div class="hero-copy">
@@ -318,7 +320,7 @@ function hero(layout) {
       <div class="row">${cats.map((c, i) => `<a class="btn ${i ? "" : "primary"}" href="${categoryPath(c.slug)}">Shop ${esc(c.name.toLowerCase())}</a>`).join("") || '<a class="btn primary" href="#/shop">Start shopping</a>'}</div>
       <ul class="hero-points">${points.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
     </div>
-    <div class="hero-art">${tile(first, "big")}${tile(second, "small")}</div>
+    <div class="hero-art">${tile(first, "big")}${second ? tile(second, "small") : ""}</div>
   </section>`;
 }
 
@@ -345,7 +347,8 @@ function bindBanners() {
 
 function categories() {
   const cats = liveCategories();
-  if (!cats.length) return "";
+  // One category means one circle, which adds nothing: the hero and nav already lead there.
+  if (cats.length < 2) return "";
   const popular = [];
   cats.forEach((c) => (c.fields || []).filter((f) => f.filter).forEach((f) => inCategory(c.slug).forEach((p) => {
     const v = p.details?.[f.key];
@@ -404,7 +407,7 @@ async function pageMembership() {
   }
   const upi = store.settings.prepaid_discount_pct && hasUpi();
   app.innerHTML = `<section class="section first">
-    <div class="head"><span class="mono kicker">AfterHours members</span><h2>Keep coming back. Pay less.</h2></div>
+    <div class="head"><span class="mono kicker">Wear.AfterHours members</span><h2>Keep coming back. Pay less.</h2></div>
     ${panel}
     <div class="tiers">${tiers.map((t) => `<div class="tier ${status?.tier?.name === t.name ? "hot" : ""}"><span class="mono">${esc(t.name)}</span><strong>${t.discount_pct}% off</strong><span class="muted">From ${orderWord(t.min_orders)}</span></div>`).join("")}</div>
     <ul class="member-rules">
@@ -439,7 +442,7 @@ async function pageHome() {
     return `<section class="section"><div class="head"><span class="kicker">${esc(cat.name)} collection</span><h2>${esc(name)}</h2><a class="more" href="${categoryPath(cat.slug)}/${encodeURIComponent(name)}">See all</a></div>${grid(items.slice(0, 4))}</section>`;
   }).join("");
   const { shipping_inr: fee, free_shipping_over: free } = store.settings;
-  const words = layout.marquee?.length ? layout.marquee : [...liveCategories().map((c) => c.name), fee ? `Free shipping over ${money(free)}` : "Free shipping", hasCod() ? "Cash on delivery" : "Easy UPI payment", "New drops every week"];
+  const words = layout.marquee?.length ? layout.marquee : [...liveCategories().map((c) => c.name), fee ? `Free shipping over ${money(free)}` : "Free shipping", hasCod() ? "Cash on delivery" : "Easy UPI payment", "New drop every day"];
   const run = words.map((w) => `<span>${esc(w)}</span>`).join("<i>✦</i>");
   const marquee = Array(4).fill(run).join("<i>✦</i>");
   const shoppable = visible().filter((p) => p.status === "live");
@@ -579,7 +582,7 @@ function pageShop(collection = "") {
   pageList(`shop:${collection}`, { title: collection || "Shop everything", kicker: "The catalogue", intro: collection ? "" : "Every category, every collection, in one place.", items, chips: categoryChips("") });
 }
 
-const searchText = (p) => [p.name, p.tagline, p.collection, p.description, categoryOf(p).name, ...Object.values(p.details || {}).map(String), ...(p.colors || []).map((c) => c.name)].join(" ").toLowerCase();
+const searchText = (p) => [p.name, p.tagline, p.collection, p.description, ...(p.keywords || []),categoryOf(p).name, ...Object.values(p.details || {}).map(String), ...(p.colors || []).map((c) => c.name)].join(" ").toLowerCase();
 function pageSearch(query) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const items = words.length ? visible().filter((p) => words.every((w) => searchText(p).includes(w))) : [];
@@ -594,7 +597,7 @@ function pageSearch(query) {
   const input = document.querySelector("#nav-search input");
   if (input && !query && matchMedia("(min-width: 821px)").matches) input.focus();
   if (!matchMedia("(min-width: 821px)").matches && !query) {
-    app.querySelector(".shop-head").insertAdjacentHTML("beforeend", '<form class="nav-search inline" id="page-search" role="search"><input name="q" type="search" placeholder="Search sarees, tees and more" aria-label="Search products"></form>');
+    app.querySelector(".shop-head").insertAdjacentHTML("beforeend", '<form class="nav-search inline" id="page-search" role="search"><input name="q" type="search" placeholder="Search graphic tees" aria-label="Search products"></form>');
     const form = document.getElementById("page-search");
     form.elements.q.focus();
     form.addEventListener("submit", (event) => { event.preventDefault(); location.hash = `#/search/${encodeURIComponent(form.elements.q.value.trim())}`; });
@@ -619,7 +622,7 @@ function pageProduct(slug) {
   const colors = p.colors || [];
   let color = colors[0] || null;
   const fixedSlides = printed ? [{ side: "back", label: "Back" }, { side: "front", label: "Front" }] : [];
-  if (p.model_image) fixedSlides.push({ src: p.model_image, label: "On model" });
+  if (p.model_image) fixedSlides.unshift({ src: p.model_image, label: "On model" });
   (p.gallery || []).forEach((src, i) => fixedSlides.push({ src, label: `Photo ${i + 1}` }));
   const slidesFor = (c) => {
     const list = [...(c?.images || []).map((src, i) => ({ src, label: `${c.name} photo ${i + 1}` })), ...fixedSlides];
@@ -774,7 +777,7 @@ function summary(lines) {
 function pageBag() {
   const lines = bagLines();
   if (!lines.length) {
-    app.innerHTML = `<section class="section first empty"><h2>Your bag is empty</h2><p class="muted">Sarees, custom tees and more are waiting for you.</p><div class="row"><a class="btn primary" href="#/shop">Start shopping</a><a class="btn" href="#/wishlist">Open your wishlist</a></div></section>`;
+    app.innerHTML = `<section class="section first empty"><h2>Your bag is empty</h2><p class="muted">A new graphic drops every day. Go find yours.</p><div class="row"><a class="btn primary" href="#/shop">Start shopping</a><a class="btn" href="#/wishlist">Open your wishlist</a></div></section>`;
     return;
   }
   app.innerHTML = `<section class="section first two">
@@ -978,7 +981,7 @@ async function pagePay(orderId) {
       ${s.upi_gateway_on ? `<button type="button" class="btn primary wide" id="gateway-pay">Pay with any UPI app</button>
       <p class="muted small">We detect your payment automatically, so there's no reference number to type. Or pay using the details below.</p>
       <p class="error" id="gateway-error" hidden></p>` : ""}
-      ${s.upi_qr_url ? `<div class="qr"><img src="${esc(s.upi_qr_url)}" alt="UPI QR code for AfterHours"></div>` : '<p class="muted">Open any UPI app, choose <strong>Pay to UPI ID</strong>, and paste the ID below.</p>'}
+      ${s.upi_qr_url ? `<div class="qr"><img src="${esc(s.upi_qr_url)}" alt="UPI QR code for Wear.AfterHours"></div>` : '<p class="muted">Open any UPI app, choose <strong>Pay to UPI ID</strong>, and paste the ID below.</p>'}
       <p class="pay-exact">${s.upi_qr_url ? "Scan, then enter" : "Enter"} exactly <strong>${money(order.amount_due_now)}</strong></p>
       <p class="muted small">Add ${esc(order.order_no)} in the payment note if your app allows it.</p>
       <div class="upi-copy"><span class="muted small">UPI ID</span><code>${esc(s.upi_id)}</code><button type="button" class="btn small" id="copy-upi">Copy</button></div>
@@ -1125,8 +1128,8 @@ function faq() {
   const items = [
     ["How do I pay?", hasUpi() && hasCod() ? "By UPI when you order, with a small advance, or in cash when your parcel arrives." : hasUpi() ? "By UPI when you order. We confirm your payment before we prepare your order." : "Cash on delivery. You pay the delivery partner when your parcel arrives, and there is nothing to pay online."],
     ...(hasUpi() ? [["What if my order is declined after I pay?", "We refund your UPI payment."]] : []),
-    ["Are sarees free size?", "Yes. A saree drapes to fit every body, so there is no size to choose. Each product page lists the length and whether a blouse piece is included."],
-    ["Is a blouse piece included?", "It depends on the saree. Look for Blouse piece in the product details. When included, it comes unstitched so your tailor can fit it to you."],
+    ...(liveCategories().some((c) => c.art === "saree") ? [["Are sarees free size?", "Yes. A saree drapes to fit every body, so there is no size to choose. Each product page lists the length and whether a blouse piece is included."],
+    ["Is a blouse piece included?", "It depends on the saree. Look for Blouse piece in the product details. When included, it comes unstitched so your tailor can fit it to you."]] : []),
     ["When is my tee printed?", "Each tee is printed after we accept your order, so it is made just for you."],
     ["How do I choose my tee size?", "Open the Size guide on any tee page and match your chest measurement. If you are between two sizes, choose the larger one for a relaxed fit."],
     ["Can I cancel my order?", `Yes, from your orders page, until we accept it. After that we start preparing it${s.support_phone || s.support_email ? ", so please contact us quickly" : ""}.`],
@@ -1167,7 +1170,7 @@ async function pageHelp() {
       <div class="panel"><div class="head"><h3>Send us a message</h3></div>${formOrPrompt}</div>
       <div><div class="head"><h3>Common questions</h3></div>${faq()}</div>
     </div>
-    ${s.business_address ? `<div class="panel seller"><span class="mono muted">Seller details</span><p><strong>AfterHours</strong><br>${esc(s.business_address)}</p></div>` : ""}
+    ${s.business_address ? `<div class="panel seller"><span class="mono muted">Seller details</span><p><strong>Wear.AfterHours™</strong><br>${esc(s.business_address)}</p></div>` : ""}
   </section>`;
   document.getElementById("help-signin")?.addEventListener("click", () => signInModal("Sign in to send us a message."));
   const form = document.getElementById("help-form");

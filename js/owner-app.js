@@ -50,7 +50,7 @@ function gate() {
     <div class="gate-grid" aria-hidden="true"></div>
     <div class="gate-card">
       ${wordmark("gate-logo")}
-      <div class="boot mono" aria-hidden="true"><p style="--i:0">AfterHours console</p><p style="--i:1">Owner sign-in required</p></div>
+      <div class="boot mono" aria-hidden="true"><p style="--i:0">Wear.AfterHours console</p><p style="--i:1">Owner sign-in required</p></div>
       <h1>Owners only</h1>
       <button class="btn google wide" id="owner-signin">${DEMO ? "Enter practice console" : `${GOOGLE_ICON} Continue with Google`}</button>
       <p class="error" id="gate-error" hidden></p>

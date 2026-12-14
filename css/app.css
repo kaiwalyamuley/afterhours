@@ -1162,3 +1162,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Wear.AfterHours: the dot takes the accent colour, the trademark sign sits small and high. */
+.wordmark u.dot { text-decoration: none; color: var(--orange); }
+.wordmark sup.tm { font-size: .42em; font-weight: 500; letter-spacing: 0; margin-left: .15em; translate: 0 -.2em; vertical-align: top; line-height: 1; }
