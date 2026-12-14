@@ -661,6 +661,11 @@ function pageProduct(slug) {
   if (p.model_image) fixedSlides.unshift({ src: p.model_image, label: "On model" });
   if (!teePhotos) (p.gallery || []).forEach((src, i) => fixedSlides.push({ src, label: `Photo ${i + 1}` }));
   const slidesFor = (c) => {
+    // A printed tee whose colours have their own photos shows that colour's back and front; the model wears black.
+    if (printed && c?.images?.length && colors.some((x) => x !== colors[0] && x.images?.length)) {
+      return [...(p.model_image && c === colors[0] ? [{ src: p.model_image, label: "On model" }] : []),
+        ...c.images.map((src, i) => ({ src, label: `${c.name} · ${["Back", "Front"][i] || `photo ${i + 1}`}` }))];
+    }
     const list = [...(c?.images || []).map((src, i) => ({ src, label: `${c.name} photo ${i + 1}` })), ...fixedSlides];
     return list.length ? list : [{ art: true, label: p.name }];
   };
@@ -675,7 +680,7 @@ function pageProduct(slug) {
   const sizeFit = p.size_fit || cat.size_fit;
   const care = p.care || cat.care;
   const assure = [
-    printed ? (colors.length > 1 ? "Printed to order" : `Printed to order on a ${(colors[0]?.name || "black").toLowerCase()} tee`) : "Checked by hand and packed with care",
+    printed ? (colors.length > 1 ? `Printed to order in ${colors.length} colours, with the print made for each colour` : `Printed to order on a ${(colors[0]?.name || "black").toLowerCase()} tee`) : "Checked by hand and packed with care",
     single ? "One size, nothing to choose" : "",
     `Pay by ${paymentText()} (shipping ${shippingText()})`,
     store.settings.delivery_note || "",
