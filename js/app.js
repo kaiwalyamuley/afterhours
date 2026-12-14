@@ -110,7 +110,7 @@ function drawNav() {
   document.getElementById("nav").innerHTML = `<nav class="nav">
     <div class="nav-left">${sideToggle()}<a class="brand" href="#/" aria-label="AfterHours home">${wordmark()}</a></div>
     <div class="nav-cats" aria-label="Categories">${liveCategories().slice(0, 5).map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Shop all</a></div>
-    <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search sarees, tees and more" aria-label="Search products" value="${esc(query)}"></form>
+    <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search graphic tees" aria-label="Search products" value="${esc(query)}"></form>
     <div class="links">
       <a class="icon-link search-link" href="#/search/" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg></a>
       <a class="icon-link" href="#/wishlist" aria-label="Wishlist">${HEART}<b class="wish-count">${wish.size || ""}</b></a>
@@ -166,7 +166,7 @@ function drawFooter() {
   const s = store.settings;
   document.getElementById("footer").innerHTML = `<div class="foot">
     <div class="foot-brand">${wordmark()}
-      <p class="muted">${esc(store.settings.home_layout?.footer_text || "Sarees for every celebration, custom tees printed after you order, and more on the way.")}</p>
+      <p class="muted">${esc(store.settings.home_layout?.footer_text || "Original graphic tees for night people, printed after you order. A new design drops every day.")}</p>
       ${s.business_address ? `<p class="muted small">AfterHours, ${esc(s.business_address)}</p>` : ""}
     </div>
     <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a></nav>
@@ -271,13 +271,13 @@ function lookbook(layout) {
 
 function howItWorks() {
   const steps = [
-    ["Choose", "Pick from sarees, custom tees and more, in your colour and size."],
+    ["Choose", "Pick a graphic, your colour and your size."],
     ["We confirm", "We check your order and accept it, usually the same day."],
-    ["We prepare it", "Pieces are checked and packed. Tees are printed just for you."],
+    ["We print it", "Your tee is printed just for you, then checked and packed."],
     ["Delivered", "Track every step from your orders page until it arrives."],
   ];
   return `<section class="section">
-    <div class="head center"><span class="kicker">How it works</span><h2>From our hands to yours</h2></div>
+    <div class="head center"><span class="kicker">How it works</span><h2>Printed for you, not for a shelf</h2></div>
     <ol class="steps">${steps.map(([t, d], i) => `<li><span class="step-no">${i + 1}</span><h3>${t}</h3><p class="muted">${d}</p></li>`).join("")}</ol>
   </section>`;
 }
@@ -308,7 +308,7 @@ function hero(layout) {
   const tile = (p, cls) => (p ? `<a class="hero-tile ${isPrinted(p) ? "tile-tee" : "tile-saree"} ${cls}" href="#/p/${esc(p.slug)}">
       <div class="hero-pic">${isPrinted(p) ? tee(p, "back", true, p.colors?.[0]?.hex) : productArt(p, { eager: true })}</div>
       <span class="hero-label"><small>${esc(categoryOf(p).name)}</small><b>${esc(p.name)}</b><em>${money(p.price_inr)}</em></span>
-    </a>` : `<a class="hero-tile tile-saree ${cls}" href="#/shop"><div class="hero-pic">${sareeArt("#8C1C2B")}</div><span class="hero-label"><small>New in</small><b>Arriving soon</b></span></a>`);
+    </a>` : `<a class="hero-tile tile-tee ${cls}" href="#/shop"><div class="hero-pic">${tee({}, "back", true, "#111114")}</div><span class="hero-label"><small>New in</small><b>Arriving soon</b></span></a>`);
   const cats = liveCategories().slice(0, 2);
   return `<section class="hero">
     <div class="hero-copy">
@@ -345,7 +345,8 @@ function bindBanners() {
 
 function categories() {
   const cats = liveCategories();
-  if (!cats.length) return "";
+  // One category means one circle, which adds nothing: the hero and nav already lead there.
+  if (cats.length < 2) return "";
   const popular = [];
   cats.forEach((c) => (c.fields || []).filter((f) => f.filter).forEach((f) => inCategory(c.slug).forEach((p) => {
     const v = p.details?.[f.key];
@@ -439,7 +440,7 @@ async function pageHome() {
     return `<section class="section"><div class="head"><span class="kicker">${esc(cat.name)} collection</span><h2>${esc(name)}</h2><a class="more" href="${categoryPath(cat.slug)}/${encodeURIComponent(name)}">See all</a></div>${grid(items.slice(0, 4))}</section>`;
   }).join("");
   const { shipping_inr: fee, free_shipping_over: free } = store.settings;
-  const words = layout.marquee?.length ? layout.marquee : [...liveCategories().map((c) => c.name), fee ? `Free shipping over ${money(free)}` : "Free shipping", hasCod() ? "Cash on delivery" : "Easy UPI payment", "New drops every week"];
+  const words = layout.marquee?.length ? layout.marquee : [...liveCategories().map((c) => c.name), fee ? `Free shipping over ${money(free)}` : "Free shipping", hasCod() ? "Cash on delivery" : "Easy UPI payment", "New drop every day"];
   const run = words.map((w) => `<span>${esc(w)}</span>`).join("<i>✦</i>");
   const marquee = Array(4).fill(run).join("<i>✦</i>");
   const shoppable = visible().filter((p) => p.status === "live");
@@ -594,7 +595,7 @@ function pageSearch(query) {
   const input = document.querySelector("#nav-search input");
   if (input && !query && matchMedia("(min-width: 821px)").matches) input.focus();
   if (!matchMedia("(min-width: 821px)").matches && !query) {
-    app.querySelector(".shop-head").insertAdjacentHTML("beforeend", '<form class="nav-search inline" id="page-search" role="search"><input name="q" type="search" placeholder="Search sarees, tees and more" aria-label="Search products"></form>');
+    app.querySelector(".shop-head").insertAdjacentHTML("beforeend", '<form class="nav-search inline" id="page-search" role="search"><input name="q" type="search" placeholder="Search graphic tees" aria-label="Search products"></form>');
     const form = document.getElementById("page-search");
     form.elements.q.focus();
     form.addEventListener("submit", (event) => { event.preventDefault(); location.hash = `#/search/${encodeURIComponent(form.elements.q.value.trim())}`; });
@@ -774,7 +775,7 @@ function summary(lines) {
 function pageBag() {
   const lines = bagLines();
   if (!lines.length) {
-    app.innerHTML = `<section class="section first empty"><h2>Your bag is empty</h2><p class="muted">Sarees, custom tees and more are waiting for you.</p><div class="row"><a class="btn primary" href="#/shop">Start shopping</a><a class="btn" href="#/wishlist">Open your wishlist</a></div></section>`;
+    app.innerHTML = `<section class="section first empty"><h2>Your bag is empty</h2><p class="muted">A new graphic drops every day. Go find yours.</p><div class="row"><a class="btn primary" href="#/shop">Start shopping</a><a class="btn" href="#/wishlist">Open your wishlist</a></div></section>`;
     return;
   }
   app.innerHTML = `<section class="section first two">
@@ -1109,8 +1110,8 @@ function faq() {
   const items = [
     ["How do I pay?", hasUpi() && hasCod() ? "By UPI when you order, with a small advance, or in cash when your parcel arrives." : hasUpi() ? "By UPI when you order. We confirm your payment before we prepare your order." : "Cash on delivery. You pay the delivery partner when your parcel arrives, and there is nothing to pay online."],
     ...(hasUpi() ? [["What if my order is declined after I pay?", "We refund your UPI payment."]] : []),
-    ["Are sarees free size?", "Yes. A saree drapes to fit every body, so there is no size to choose. Each product page lists the length and whether a blouse piece is included."],
-    ["Is a blouse piece included?", "It depends on the saree. Look for Blouse piece in the product details. When included, it comes unstitched so your tailor can fit it to you."],
+    ...(liveCategories().some((c) => c.art === "saree") ? [["Are sarees free size?", "Yes. A saree drapes to fit every body, so there is no size to choose. Each product page lists the length and whether a blouse piece is included."],
+    ["Is a blouse piece included?", "It depends on the saree. Look for Blouse piece in the product details. When included, it comes unstitched so your tailor can fit it to you."]] : []),
     ["When is my tee printed?", "Each tee is printed after we accept your order, so it is made just for you."],
     ["How do I choose my tee size?", "Open the Size guide on any tee page and match your chest measurement. If you are between two sizes, choose the larger one for a relaxed fit."],
     ["Can I cancel my order?", `Yes, from your orders page, until we accept it. After that we start preparing it${s.support_phone || s.support_email ? ", so please contact us quickly" : ""}.`],

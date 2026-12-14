@@ -15,7 +15,7 @@ export const HOME_SECTIONS = [
 
 export const DEFAULT_LOOKBOOK = Array.from({ length: 12 }, (_, i) => ({ src: `assets/lookbook/${String(i + 1).padStart(2, "0")}.webp`, caption: "", link: "" }));
 
-const DEFAULT_HERO = { kicker: "Sarees, custom tees and more", line1: "Tradition, worn", line2: "your way.", text: "Handpicked sarees for every celebration, graphic tees printed the moment you order, and new categories every season.", product: "" };
+const DEFAULT_HERO = { kicker: "Graphic tees for night people", line1: "Made for", line2: "after hours.", text: "Original graphic tees, printed the moment you order. A new design drops every day.", product: "" };
 
 /** Fills in anything not saved yet, so new sections appear without a data change. */
 export function homeLayout(saved) {
