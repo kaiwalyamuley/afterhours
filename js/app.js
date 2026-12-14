@@ -110,7 +110,7 @@ function drawNav() {
   document.getElementById("nav").innerHTML = `<nav class="nav">
     <div class="nav-left">${sideToggle()}<a class="brand" href="#/" aria-label="Wear.AfterHours home">${wordmark()}</a></div>
     <div class="nav-cats" aria-label="Categories">${liveCategories().slice(0, 5).map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Shop all</a></div>
-    <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search graphic tees" aria-label="Search products" value="${esc(query)}"></form>
+    <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search tees and hoodies" aria-label="Search products" value="${esc(query)}"></form>
     <div class="links">
       <a class="icon-link search-link" href="#/search/" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg></a>
       <a class="icon-link" href="#/wishlist" aria-label="Wishlist">${HEART}<b class="wish-count">${wish.size || ""}</b></a>
@@ -170,7 +170,7 @@ function drawFooter() {
       <p class="muted">${esc(store.settings.home_layout?.footer_text || "Original graphic tees for night people, printed after you order. A new design drops every day.")}</p>
       ${s.business_address ? `<p class="muted small">Wear.AfterHours™, ${esc(s.business_address)}</p>` : ""}
     </div>
-    <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a><a href="tees/">All tees, one page</a></nav>
+    <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a><a href="tees/">All tees, one page</a><a href="hoodies/">All hoodies, one page</a></nav>
     <nav class="foot-col" aria-label="Help"><strong>Help</strong><a href="#/orders">My orders</a><a href="#/help">Contact us</a>
       <a href="privacy.html">Privacy Policy</a>
       ${s.instagram_url ? `<a href="${esc(s.instagram_url)}" target="_blank" rel="noopener">Instagram</a>` : ""}
@@ -205,6 +205,18 @@ const newestOf = (items) => [...items].sort((a, b) => b.sort - a.sort)[0];
 const countText = (n) => `${n} ${n === 1 ? "item" : "items"}`;
 const subLine = (p) => specsOf(p).slice(0, 2).map(([, v]) => v).join(" · ") || p.tagline;
 
+/** What the garment is called in alt text and help text. */
+const garment = (p) => (p?.category === "hoodie" ? "hoodie" : "t-shirt");
+
+/** Oversized pullover hoodie measurements, in inches. */
+const HOODIE_SIZE_CHART = [
+  { size: "S", chest: 44, length: 27, shoulder: 21, fits: "34 to 36" },
+  { size: "M", chest: 46, length: 28, shoulder: 22, fits: "36 to 38" },
+  { size: "L", chest: 48, length: 29, shoulder: 23, fits: "38 to 40" },
+  { size: "XL", chest: 50, length: 30, shoulder: 24, fits: "40 to 42" },
+  { size: "XXL", chest: 52, length: 31, shoulder: 25, fits: "42 to 44" },
+];
+
 function card(p) {
   const off = offPct(p);
   const soon = p.status === "coming_soon";
@@ -216,7 +228,7 @@ function card(p) {
     const [backPhoto, frontPhoto] = p.gallery || [];
     const front = p.model_image || frontPhoto;
     const reveal = front ? `<img class="photo" src="${esc(front)}" alt="" loading="lazy">` : tee(p, "front", false, first?.hex);
-    const face = backPhoto ? `<img class="photo" src="${esc(backPhoto)}" alt="${esc(p.name)} t-shirt, back print" loading="lazy">` : tee(p, "back", false, first?.hex);
+    const face = backPhoto ? `<img class="photo" src="${esc(backPhoto)}" alt="${esc(p.name)} ${garment(p)}, back print" loading="lazy">` : tee(p, "back", false, first?.hex);
     art = `<div class="flip tee-flip${backPhoto ? " full" : ""}"><div class="side a">${face}</div><div class="side b${front ? " on-model" : ""}">${reveal}</div></div>`;
   } else {
     const second = [...(first?.images || []), ...(p.gallery || [])][1];
@@ -339,7 +351,7 @@ function hero(layout) {
     ? { kicker: esc(h.kicker), title: `${esc(h.line1)}<br><em>${esc(h.line2)}</em>`, body: esc(h.text) }
     : { kicker: "Welcome back", title: `Namaste,<br><em>${esc(firstName())}.</em>`, body: "New arrivals and fresh deals are waiting below. Your orders are one tap away." };
   const tile = (p, cls) => (p ? `<a class="hero-tile ${isPrinted(p) ? "tile-tee" : "tile-saree"} ${p.model_image ? "has-photo" : ""} ${cls}" href="#/p/${esc(p.slug)}">
-      <div class="hero-pic">${p.model_image ? `<img class="photo" src="${esc(p.model_image)}" alt="${esc(p.name)} worn by a model" loading="eager">` : isPrinted(p) && p.gallery?.[0] ? `<img class="photo" src="${esc(p.gallery[0])}" alt="${esc(p.name)} t-shirt" loading="eager">` : isPrinted(p) ? tee(p, "back", true, p.colors?.[0]?.hex) : productArt(p, { eager: true })}</div>
+      <div class="hero-pic">${p.model_image ? `<img class="photo" src="${esc(p.model_image)}" alt="${esc(p.name)} worn by a model" loading="eager">` : isPrinted(p) && p.gallery?.[0] ? `<img class="photo" src="${esc(p.gallery[0])}" alt="${esc(p.name)} ${garment(p)}" loading="eager">` : isPrinted(p) ? tee(p, "back", true, p.colors?.[0]?.hex) : productArt(p, { eager: true })}</div>
       <span class="hero-label"><small>${esc(categoryOf(p).name)}</small><b>${esc(p.name)}</b><em>${money(p.price_inr)}</em></span>
     </a>` : `<a class="hero-tile tile-tee ${cls}" href="#/shop"><div class="hero-pic">${tee({}, "back", true, "#111114")}</div><span class="hero-label"><small>New in</small><b>Arriving soon</b></span></a>`);
   const cats = liveCategories().slice(0, 2);
@@ -631,7 +643,7 @@ function pageSearch(query) {
   const input = document.querySelector("#nav-search input");
   if (input && !query && matchMedia("(min-width: 821px)").matches) input.focus();
   if (!matchMedia("(min-width: 821px)").matches && !query) {
-    app.querySelector(".shop-head").insertAdjacentHTML("beforeend", '<form class="nav-search inline" id="page-search" role="search"><input name="q" type="search" placeholder="Search graphic tees" aria-label="Search products"></form>');
+    app.querySelector(".shop-head").insertAdjacentHTML("beforeend", '<form class="nav-search inline" id="page-search" role="search"><input name="q" type="search" placeholder="Search tees and hoodies" aria-label="Search products"></form>');
     const form = document.getElementById("page-search");
     form.elements.q.focus();
     form.addEventListener("submit", (event) => { event.preventDefault(); location.hash = `#/search/${encodeURIComponent(form.elements.q.value.trim())}`; });
@@ -680,7 +692,7 @@ function pageProduct(slug) {
   const sizeFit = p.size_fit || cat.size_fit;
   const care = p.care || cat.care;
   const assure = [
-    printed ? (colors.length > 1 ? `Printed to order in ${colors.length} colours, with the print made for each colour` : `Printed to order on a ${(colors[0]?.name || "black").toLowerCase()} tee`) : "Checked by hand and packed with care",
+    printed ? (colors.length > 1 ? `Printed to order in ${colors.length} colours, with the print made for each colour` : `Printed to order on a ${(colors[0]?.name || "black").toLowerCase()} ${p.category === "hoodie" ? "hoodie" : "tee"}`) : "Checked by hand and packed with care",
     single ? "One size, nothing to choose" : "",
     `Pay by ${paymentText()} (shipping ${shippingText()})`,
     store.settings.delivery_note || "",
@@ -777,7 +789,7 @@ function pageProduct(slug) {
     holdUntil = Date.now() + 10000;
     showSlide(0);
   }));
-  document.getElementById("size-guide")?.addEventListener("click", () => showSizeGuide(size));
+  document.getElementById("size-guide")?.addEventListener("click", () => showSizeGuide(size, p));
   document.getElementById("add")?.addEventListener("click", () => {
     addToBag(p.id, size, color?.hex || "");
     flyToBag(stage.firstElementChild);
@@ -807,18 +819,20 @@ function related(p) {
   return `<section class="section"><div class="head"><span class="kicker">You may also like</span><h2>Similar ${esc(cat.name.toLowerCase())}</h2><a class="more" href="${categoryPath(cat.slug)}">See all</a></div>${grid(items)}</section>`;
 }
 
-function showSizeGuide(selected) {
-  const chart = store.settings.size_chart || DEFAULT_SIZE_CHART;
+function showSizeGuide(selected, p) {
+  const hoodie = p?.category === "hoodie";
+  const word = hoodie ? "Hoodie" : "Tee";
+  const chart = hoodie ? HOODIE_SIZE_CHART : store.settings.size_chart || DEFAULT_SIZE_CHART;
   const cm = (inches) => Math.round(Number(inches) * 2.54);
   openModal(`<h2>Size guide</h2>
-    <p class="muted small">Tee measurements in inches, with centimetres in brackets. Allow up to 1 inch of variation.</p>
+    <p class="muted small">${word} measurements in inches, with centimetres in brackets. Allow up to 1 inch of variation.</p>
     <div class="size-table-wrap"><table class="size-table">
-      <thead><tr><th>Size</th><th>Fits chest</th><th>Tee chest</th><th>Length</th><th>Shoulder</th></tr></thead>
+      <thead><tr><th>Size</th><th>Fits chest</th><th>${word} chest</th><th>Length</th><th>Shoulder</th></tr></thead>
       <tbody>${chart.map((r) => `<tr class="${r.size === selected ? "on" : ""}"><th>${esc(r.size)}</th><td>${esc(r.fits)}</td><td>${esc(r.chest)} <small>(${cm(r.chest)})</small></td><td>${esc(r.length)} <small>(${cm(r.length)})</small></td><td>${esc(r.shoulder)} <small>(${cm(r.shoulder)})</small></td></tr>`).join("")}</tbody>
     </table></div>
     <ul class="assure">
       <li>Fits chest is your body measurement around the fullest part of your chest.</li>
-      <li>Tee chest is the measurement around the tee, just below the arms.</li>
+      <li>${word} chest is the measurement around the ${word.toLowerCase()}, just below the arms.${hoodie ? " Hoodies are cut oversized, so take your usual size." : ""}</li>
       <li>Between two sizes? Choose the larger one for a relaxed fit.</li>
     </ul>`);
 }
