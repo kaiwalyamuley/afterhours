@@ -282,3 +282,11 @@ html.street .circle-pic, html.street .circle.is-tee .circle-pic { background: va
   html.street .nav .links { flex-wrap: nowrap; }
   html.street .nav .bag-word { display: none; }
 }
+
+/* Model photos: the card reveals the tee being worn on hover, and the product page leads with it. */
+html.street .card-art { overflow: hidden; }
+html.street .card.is-tee .flip:has(.on-model) { position: static; }
+html.street .card .side.b.on-model { inset: 0; }
+html.street .card .side.b.on-model .photo { width: 100%; height: 100%; object-fit: cover; }
+html.street .pdp .stage:has(> img.model) { padding: 0; }
+html.street .pdp .stage > img.model { object-fit: cover; }

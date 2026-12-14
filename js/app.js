@@ -211,7 +211,9 @@ function card(p) {
   const first = p.colors?.[0];
   let art;
   if (printed) {
-    art = `<div class="flip tee-flip"><div class="side a">${tee(p, "back", false, first?.hex)}</div><div class="side b">${tee(p, "front", false, first?.hex)}</div></div>`;
+    // With a model photo, hovering the card shows the tee being worn; otherwise it flips to the chest print.
+    const reveal = p.model_image ? `<img class="photo" src="${esc(p.model_image)}" alt="" loading="lazy">` : tee(p, "front", false, first?.hex);
+    art = `<div class="flip tee-flip"><div class="side a">${tee(p, "back", false, first?.hex)}</div><div class="side b${p.model_image ? " on-model" : ""}">${reveal}</div></div>`;
   } else {
     const second = [...(first?.images || []), ...(p.gallery || [])][1];
     art = second
@@ -620,7 +622,7 @@ function pageProduct(slug) {
   const colors = p.colors || [];
   let color = colors[0] || null;
   const fixedSlides = printed ? [{ side: "back", label: "Back" }, { side: "front", label: "Front" }] : [];
-  if (p.model_image) fixedSlides.push({ src: p.model_image, label: "On model" });
+  if (p.model_image) fixedSlides.unshift({ src: p.model_image, label: "On model" });
   (p.gallery || []).forEach((src, i) => fixedSlides.push({ src, label: `Photo ${i + 1}` }));
   const slidesFor = (c) => {
     const list = [...(c?.images || []).map((src, i) => ({ src, label: `${c.name} photo ${i + 1}` })), ...fixedSlides];
