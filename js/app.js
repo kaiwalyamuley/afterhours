@@ -318,7 +318,7 @@ function hero(layout) {
       <div class="row">${cats.map((c, i) => `<a class="btn ${i ? "" : "primary"}" href="${categoryPath(c.slug)}">Shop ${esc(c.name.toLowerCase())}</a>`).join("") || '<a class="btn primary" href="#/shop">Start shopping</a>'}</div>
       <ul class="hero-points">${points.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
     </div>
-    <div class="hero-art">${tile(first, "big")}${tile(second, "small")}</div>
+    <div class="hero-art">${tile(first, "big")}${second ? tile(second, "small") : ""}</div>
   </section>`;
 }
 
