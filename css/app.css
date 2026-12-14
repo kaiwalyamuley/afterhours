@@ -99,6 +99,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .flip { position: relative; }
 .side { transition: opacity .3s; }
 .side.b { position: absolute; inset: 0; opacity: 0; }
+/* A tee with real photos fills the whole card, like the model photos. */
+.card.is-tee .flip.full, html.street .card.is-tee .flip.full { width: 100%; height: 100%; }
+.flip.full .side.a { height: 100%; }
 .card:hover .side.a { opacity: 0; }
 .card:hover .side.b { opacity: 1; }
 .card-info { padding: 14px 16px 16px; display: grid; gap: 4px; }

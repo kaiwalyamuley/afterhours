@@ -217,7 +217,7 @@ function card(p) {
     const front = p.model_image || frontPhoto;
     const reveal = front ? `<img class="photo" src="${esc(front)}" alt="" loading="lazy">` : tee(p, "front", false, first?.hex);
     const face = backPhoto ? `<img class="photo" src="${esc(backPhoto)}" alt="${esc(p.name)} t-shirt, back print" loading="lazy">` : tee(p, "back", false, first?.hex);
-    art = `<div class="flip tee-flip"><div class="side a">${face}</div><div class="side b${front ? " on-model" : ""}">${reveal}</div></div>`;
+    art = `<div class="flip tee-flip${backPhoto ? " full" : ""}"><div class="side a">${face}</div><div class="side b${front ? " on-model" : ""}">${reveal}</div></div>`;
   } else {
     const second = [...(first?.images || []), ...(p.gallery || [])][1];
     art = second
