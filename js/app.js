@@ -300,15 +300,17 @@ function hero(layout) {
   }
   const h = layout.hero;
   const featured = visible().find((p) => p.slug === h.product);
-  const first = featured || newestOf(visible().filter((p) => !isPrinted(p))) || newestOf(visible());
-  const second = newestOf(visible().filter((p) => p !== first && p.category !== first?.category)) || newestOf(visible().filter((p) => p !== first));
+  // Lead with tees that have a model photo: a person wearing the tee sells it better than the flat print.
+  const worn = visible().filter((p) => p.model_image);
+  const first = featured || newestOf(worn) || newestOf(visible());
+  const second = newestOf(worn.filter((p) => p !== first)) || newestOf(visible().filter((p) => p !== first));
   const { free_shipping_over: free, shipping_inr: fee } = store.settings;
   const points = [hasCod() ? "Cash on delivery" : "Easy UPI payment", fee ? `Free shipping over ${money(free)}` : "Free shipping", "Track every order"];
   const copy = !store.profile || PREVIEW
     ? { kicker: esc(h.kicker), title: `${esc(h.line1)}<br><em>${esc(h.line2)}</em>`, body: esc(h.text) }
     : { kicker: "Welcome back", title: `Namaste,<br><em>${esc(firstName())}.</em>`, body: "New arrivals and fresh deals are waiting below. Your orders are one tap away." };
-  const tile = (p, cls) => (p ? `<a class="hero-tile ${isPrinted(p) ? "tile-tee" : "tile-saree"} ${cls}" href="#/p/${esc(p.slug)}">
-      <div class="hero-pic">${isPrinted(p) ? tee(p, "back", true, p.colors?.[0]?.hex) : productArt(p, { eager: true })}</div>
+  const tile = (p, cls) => (p ? `<a class="hero-tile ${isPrinted(p) ? "tile-tee" : "tile-saree"} ${p.model_image ? "has-photo" : ""} ${cls}" href="#/p/${esc(p.slug)}">
+      <div class="hero-pic">${p.model_image ? `<img class="photo" src="${esc(p.model_image)}" alt="${esc(p.name)} worn by a model" loading="eager">` : isPrinted(p) ? tee(p, "back", true, p.colors?.[0]?.hex) : productArt(p, { eager: true })}</div>
       <span class="hero-label"><small>${esc(categoryOf(p).name)}</small><b>${esc(p.name)}</b><em>${money(p.price_inr)}</em></span>
     </a>` : `<a class="hero-tile tile-tee ${cls}" href="#/shop"><div class="hero-pic">${tee({}, "back", true, "#111114")}</div><span class="hero-label"><small>New in</small><b>Arriving soon</b></span></a>`);
   const cats = liveCategories().slice(0, 2);
@@ -435,11 +437,14 @@ async function pageHome() {
   const latestSort = (name) => Math.max(...visible().filter((p) => p.collection === name).map((p) => p.sort));
   const newestFirst = [...new Set(visible().map((p) => p.collection))].sort((a, b) => latestSort(b) - latestSort(a));
   const chosen = newestFirst.filter((name) => layout.collections.includes(name));
-  const collections = chosen.length ? chosen : newestFirst.slice(0, 3);
+  // A home row needs four tees to fill its width; smaller collections still show in the shop and the deals rail.
+  const full = (name) => visible().filter((p) => p.collection === name).length >= 4;
+  const pool = chosen.length ? chosen : newestFirst;
+  const collections = (pool.filter(full).length ? pool.filter(full) : pool).slice(0, 3);
   const collectionRows = collections.map((name) => {
     const items = visible().filter((p) => p.collection === name);
     const cat = categoryOf(items[0]);
-    return `<section class="section"><div class="head"><span class="kicker">${esc(cat.name)} collection</span><h2>${esc(name)}</h2><a class="more" href="${categoryPath(cat.slug)}/${encodeURIComponent(name)}">See all</a></div>${grid(items.slice(0, 4))}</section>`;
+    return `<section class="section"><div class="head"><span class="kicker">${esc(cat.name)} collection</span><h2>${esc(name)}</h2><a class="more" href="${categoryPath(cat.slug)}/${encodeURIComponent(name)}">See all</a></div><div class="row-of-4">${grid(items.slice(0, 4))}</div></section>`;
   }).join("");
   const { shipping_inr: fee, free_shipping_over: free } = store.settings;
   const words = layout.marquee?.length ? layout.marquee : [...liveCategories().map((c) => c.name), fee ? `Free shipping over ${money(free)}` : "Free shipping", hasCod() ? "Cash on delivery" : "Easy UPI payment", "New drop every day"];

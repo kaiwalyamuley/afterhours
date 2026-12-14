@@ -298,3 +298,29 @@ html.street .wordmark u.dot { color: var(--orange); }
   html.street #nav .wordmark { font-size: 12px; letter-spacing: .12em; }
   html.street #nav .wordmark i { display: none; }
 }
+
+/* Hero art: two tiles side by side (the newest worn tees), so the picture stays about as tall as the headline. */
+html.street .hero { align-items: center; }
+html.street .hero-art { grid-template-columns: 1.3fr 1fr; align-items: end; gap: 14px; }
+html.street .hero-art > .hero-tile:only-child { grid-column: 1 / -1; }
+html.street .hero-tile.tile-tee { aspect-ratio: 4 / 5; }
+html.street .hero-tile.small { margin-bottom: 12%; }
+html.street .hero-tile.has-photo .hero-pic { padding: 0; }
+html.street .hero-tile.has-photo .photo { width: 100%; height: 100%; object-fit: cover; transition: scale 1.2s var(--ease); }
+html.street .hero-tile.has-photo:hover .photo { scale: 1.03; }
+html.street .hero-tile.small .hero-label { left: 18px; right: 18px; bottom: 18px; }
+html.street .hero-tile.small .hero-label b { font-size: clamp(18px, 1.6vw, 24px); }
+
+/* Give the logo room before the menu links. */
+html.street #nav .brand { margin-right: clamp(8px, 1.6vw, 28px); }
+
+/* Home collection rows: exactly four cards across the full width, so wide screens have no empty gap on the right. */
+html.street .row-of-4 > .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1000px) { html.street .row-of-4 > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  html.street .hero-art { gap: 10px; }
+  html.street .hero-tile .hero-label { left: 12px; right: 12px; bottom: 12px; gap: 2px 8px; }
+  html.street .hero-tile .hero-label small { display: none; }
+  html.street .hero-tile .hero-label b, html.street .hero-tile.small .hero-label b { font-size: 15px; }
+  html.street .hero-tile .hero-label em { font-size: 11px; }
+}
