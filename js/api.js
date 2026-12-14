@@ -135,6 +135,26 @@ async function liveApi() {
     async paymentAction(orderId, action) {
       unwrap(await db.rpc("owner_payment_action", { p_order_id: orderId, p_action: action }));
     },
+    async updateMyProfile({ full_name, phone, alt_phone, whatsapp_updates }) {
+      return unwrap(await db.rpc("update_my_profile", { p_full_name: full_name, p_phone: phone, p_alt_phone: alt_phone, p_whatsapp: whatsapp_updates }));
+    },
+    async myAddresses() {
+      return unwrap(await db.from("addresses").select("*").order("is_default", { ascending: false }).order("created_at"));
+    },
+    async saveAddress(address) {
+      const { id, ...row } = address;
+      const saved = id
+        ? unwrap(await db.from("addresses").update(row).eq("id", id).select().single())
+        : unwrap(await db.from("addresses").insert({ ...row, is_default: false }).select().single());
+      if (address.is_default) unwrap(await db.rpc("set_default_address", { p_id: saved.id }));
+      return saved;
+    },
+    async deleteAddress(id) {
+      unwrap(await db.from("addresses").delete().eq("id", id));
+    },
+    async setDefaultAddress(id) {
+      unwrap(await db.rpc("set_default_address", { p_id: id }));
+    },
     async myOrders(userId) {
       return unwrap(await db.from("orders").select(orderSelect).eq("user_id", userId).order("created_at", { ascending: false }));
     },

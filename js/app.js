@@ -115,7 +115,7 @@ function drawNav() {
       <a class="icon-link search-link" href="#/search/" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg></a>
       <a class="icon-link" href="#/wishlist" aria-label="Wishlist">${HEART}<b class="wish-count">${wish.size || ""}</b></a>
       <a class="bag-link" href="#/bag" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l1 13H5L6 8Zm3 0V6a3 3 0 0 1 6 0v2"/></svg><span class="bag-word">Bag</span><b class="pill">${bagCount()}</b></a>
-      ${signedIn ? "" : `<button class="btn small primary" id="sign-in">Sign in</button>`}
+      ${signedIn ? `<a class="nav-avatar" href="#/account" aria-label="My profile" title="My profile">${esc(firstName()[0].toUpperCase())}</a>` : `<button class="btn small primary" id="sign-in">Sign in</button>`}
     </div>
   </nav>`;
   document.getElementById("sign-in")?.addEventListener("click", () => signInModal());
@@ -146,13 +146,14 @@ function drawCustomerSide() {
   const info = s.support_phone ? [{ label: "Helpline", value: s.support_phone, href: `tel:${s.support_phone.replace(/\s/g, "")}` }] : [];
   const collectionsOf = (slug) => [...new Set(inCategory(slug).map((p) => p.collection))];
   drawSide({
-    account: store.profile && { name: store.profile.full_name, email: store.profile.email, tag: store.profile.email },
+    account: store.profile && { name: store.profile.full_name, email: store.profile.email, tag: "View and edit profile", href: "#/account" },
     links: [
       { href: "#/", label: "Home", icon: "home" },
       { href: "#/search/", label: "Search", icon: "search" },
       { href: "#/deals", label: "Deals", icon: "tag" },
       ...liveCategories().map((c) => ({ label: c.name, icon: c.art === "saree" ? "saree" : c.art === "tee" ? "shop" : "grid", children: [{ href: categoryPath(c.slug), label: `All ${c.name.toLowerCase()}` }, ...collectionsOf(c.slug).map((name) => ({ href: `${categoryPath(c.slug)}/${encodeURIComponent(name)}`, label: name }))] })),
       { href: "#/wishlist", label: "Wishlist", icon: "heart", badge: wish.size || "" },
+      ...(store.profile ? [{ href: "#/account", label: "My profile", icon: "user" }] : []),
       { href: "#/orders", label: "My orders", icon: "orders", badge: store.activeOrders || "" },
       ...(activeTiers().length ? [{ href: "#/membership", label: "Membership", icon: "crown" }] : []),
       { href: "#/help", label: "Help and contact", icon: "help" },
@@ -259,8 +260,33 @@ function pricing() {
   </section>`;
 }
 
+/** The newest collection, shown big: its story, a count, and three people wearing it. */
+function spotlight() {
+  const groups = {};
+  visible().filter((p) => p.model_image).forEach((p) => (groups[p.collection] ||= []).push(p));
+  const [name, worn] = Object.entries(groups).filter(([, items]) => items.length >= 3)
+    .sort((a, b) => Math.max(...b[1].map((p) => p.sort)) - Math.max(...a[1].map((p) => p.sort)))[0] || [];
+  if (!name) return "";
+  const all = visible().filter((p) => p.collection === name);
+  const cat = categoryOf(all[0]);
+  const low = Math.min(...all.map((p) => p.price_inr));
+  const picks = [...worn].sort((a, b) => b.sort - a.sort).slice(0, 3);
+  return `<section class="spotlight">
+    <div class="spot-copy">
+      <span class="kicker">New collection</span>
+      <h2>${esc(name)}</h2>
+      <p class="lead">${all.length} original designs for people who do their best thinking after midnight. Printed to order, from ${money(low)}.</p>
+      <div class="spot-names">${all.slice(0, 8).map((p) => `<a href="#/p/${esc(p.slug)}">${esc(p.name)}</a>`).join("")}${all.length > 8 ? `<span>+${all.length - 8} more</span>` : ""}</div>
+      <a class="btn primary" href="${categoryPath(cat.slug)}/${encodeURIComponent(name)}">Explore the collection</a>
+    </div>
+    <div class="spot-photos">${picks.map((p, i) => `<a class="spot-photo p${i}" href="#/p/${esc(p.slug)}"><img src="${esc(p.model_image)}" alt="${esc(p.name)} worn by a model" loading="lazy"><span>${esc(p.name)}</span></a>`).join("")}</div>
+  </section>`;
+}
+
 function lookbook(layout) {
-  const photos = layout.lookbook?.length ? layout.lookbook : DEFAULT_LOOKBOOK;
+  // Without photos chosen by the owner, the lookbook shows the tees that have model photos, each linking to its tee.
+  const worn = visible().filter((p) => p.model_image).sort((a, b) => b.sort - a.sort).map((p) => ({ src: p.model_image, caption: p.name, link: `#/p/${p.slug}` }));
+  const photos = layout.lookbook?.length ? layout.lookbook : worn.length >= 4 ? worn : DEFAULT_LOOKBOOK;
   return `<section class="section">
     <div class="head center"><span class="kicker">Lookbook</span><h2>${esc(layout.lookbook_title || "Worn after hours")}</h2></div>
     <div class="lookbook" tabindex="0" aria-label="Lookbook photos">${photos.map((ph) => {
@@ -459,7 +485,7 @@ async function pageHome() {
     marquee: () => `<div class="marquee" aria-hidden="true"><div>${marquee}<i>✦</i>${marquee}</div></div>`,
     trust: trustStrip,
     member: memberStrip,
-    collections: () => collectionRows,
+    collections: () => spotlight() + collectionRows,
     lookbook: () => lookbook(layout),
     pricing,
     how: howItWorks,
@@ -747,6 +773,19 @@ function pageProduct(slug) {
     flyToBag(stage.firstElementChild);
   });
   document.getElementById("buy")?.addEventListener("click", () => { addToBag(p.id, size, color?.hex || ""); location.hash = "#/checkout"; });
+  // On phones the add button scrolls away under the photos and details, so a slim bar keeps it at the bottom of the screen.
+  const add = document.getElementById("add");
+  if (add) {
+    app.insertAdjacentHTML("beforeend", `<div class="buy-bar" id="buy-bar" aria-hidden="true"><span><b>${esc(p.name)}</b><small>${money(p.price_inr)}${single ? "" : ` · Size <i id="bar-size">${esc(size)}</i>`}</small></span><button class="btn primary" tabindex="-1">Add to bag</button></div>`);
+    const bar = document.getElementById("buy-bar");
+    bar.querySelector("button").addEventListener("click", () => add.click());
+    app.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => { const label = document.getElementById("bar-size"); if (label) label.textContent = b.dataset.s; }));
+    const follow = () => {
+      if (!bar.isConnected) return removeEventListener("scroll", follow);
+      bar.classList.toggle("show", add.getBoundingClientRect().bottom < 0);
+    };
+    addEventListener("scroll", follow, { passive: true });
+  }
   reveal(app);
 }
 
@@ -804,6 +843,141 @@ function pageBag() {
   })));
 }
 
+/* ---------- account ---------- */
+const STATES = ["Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"];
+const cleanPhone = (value) => String(value || "").replace(/[\s-]/g, "").replace(/^(\+91|0)/, "");
+
+/** Opens the add or edit form for one saved address; resolves when it was saved. */
+function addressForm(existing = {}, { makeDefault = false } = {}) {
+  const field = (name, label, attrs = "") => `<label class="field"><span>${label}</span><input name="${name}" value="${esc(existing[name] ?? "")}" ${attrs}></label>`;
+  return new Promise((resolve) => openModal(`<h2>${existing.id ? "Edit address" : "New address"}</h2>
+    <form class="form" id="address-form" novalidate>
+      <div class="label-pick" role="group" aria-label="Address type">${["Home", "Work", "Other"].map((l) => `<label><input type="radio" name="label" value="${l}" ${(existing.label || "Home") === l ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>
+      <div class="cols">${field("full_name", "Full name", 'autocomplete="name" maxlength="80"')}${field("phone", "Mobile number", 'inputmode="tel" autocomplete="tel" placeholder="10-digit number"')}</div>
+      ${field("address_line", "House, street and area", 'autocomplete="street-address" maxlength="200"')}
+      ${field("landmark", "Landmark (optional)", 'maxlength="100"')}
+      <div class="cols">${field("pincode", "PIN code", 'inputmode="numeric" maxlength="6" autocomplete="postal-code"')}${field("city", "City", 'autocomplete="address-level2" maxlength="60"')}</div>
+      <label class="field"><span>State</span><select name="state" autocomplete="address-level1"><option value="">Choose a state</option>${STATES.map((st) => `<option ${existing.state === st ? "selected" : ""}>${st}</option>`).join("")}</select></label>
+      <label class="check"><input type="checkbox" name="is_default" ${existing.is_default || makeDefault ? "checked" : ""}> <span>Use this as my default address</span></label>
+      <p class="error" id="address-error" hidden></p>
+      <button class="btn primary wide" id="address-save">Save address</button>
+    </form>`, (modal, close) => {
+    const form = modal.querySelector("#address-form");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const v = Object.fromEntries(new FormData(form));
+      const box = modal.querySelector("#address-error");
+      const fail = (message) => { box.textContent = message; box.hidden = false; };
+      box.hidden = true;
+      const row = { id: existing.id, label: v.label || "Home", full_name: v.full_name.trim(), phone: cleanPhone(v.phone), address_line: v.address_line.trim(),
+        landmark: v.landmark.trim() || null, pincode: v.pincode.trim(), city: v.city.trim(), state: v.state, is_default: Boolean(v.is_default) };
+      if (row.full_name.length < 2) return fail("Please enter the full name.");
+      if (!INDIAN_MOBILE.test(row.phone)) return fail("Please enter a valid 10-digit mobile number.");
+      if (row.address_line.length < 8) return fail("Please enter the full address.");
+      if (!/^[1-9][0-9]{5}$/.test(row.pincode)) return fail("Please enter a valid 6-digit PIN code.");
+      if (row.city.length < 2) return fail("Please enter the city.");
+      if (!row.state) return fail("Please choose the state.");
+      const save = modal.querySelector("#address-save");
+      save.disabled = true;
+      try {
+        const saved = await api.saveAddress(row);
+        close();
+        toast(existing.id ? "Address updated" : "Address saved");
+        resolve(saved);
+      } catch (error) {
+        fail(error.message);
+        save.disabled = false;
+      }
+    });
+  }, () => resolve(null)));
+}
+
+/** The signed-in customer's own page: name and phone numbers, and saved delivery addresses. */
+async function pageAccount() {
+  if (!store.profile) return needSignIn("Sign in to see and edit your profile.");
+  const openedAt = location.hash;
+  const [addresses, orders] = await Promise.all([api.myAddresses().catch(() => []), api.myOrders(store.profile.id).catch(() => [])]);
+  if (location.hash !== openedAt) return;
+  const p = store.profile;
+  const since = p.created_at ? new Date(p.created_at).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) : "";
+  const spent = orders.filter((o) => !["cancelled", "declined"].includes(o.status)).reduce((sum, o) => sum + (o.total_inr || 0), 0);
+  const field = (name, label, attrs = "") => `<label class="field"><span>${label}</span><input name="${name}" value="${esc(p[name] ?? "")}" ${attrs}></label>`;
+  const card = (a) => `<article class="addr ${a.is_default ? "is-default" : ""}" data-id="${esc(a.id)}">
+      <div class="addr-top"><span class="addr-label">${esc(a.label)}</span>${a.is_default ? '<span class="addr-default">Default</span>' : ""}</div>
+      <p class="addr-name">${esc(a.full_name)} <span class="muted">· ${esc(a.phone)}</span></p>
+      <p class="muted">${esc(a.address_line)}${a.landmark ? `, near ${esc(a.landmark)}` : ""}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.pincode)}</p>
+      <div class="addr-actions"><button type="button" data-edit>Edit</button>${a.is_default ? "" : '<button type="button" data-default>Make default</button>'}<button type="button" class="danger" data-delete>Remove</button></div>
+    </article>`;
+  app.innerHTML = `<section class="section first account">
+    <header class="account-head">
+      <span class="account-avatar" aria-hidden="true">${esc((p.full_name || p.email || "?")[0].toUpperCase())}</span>
+      <div><span class="kicker">Your account</span><h1>${esc(p.full_name || firstName())}</h1><p class="muted">${esc(p.email)}${since ? ` · Member since ${esc(since)}` : ""}</p></div>
+      <dl class="account-stats"><div><dt>Orders</dt><dd>${orders.length}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Wishlist</dt><dd>${wish.size}</dd></div></dl>
+    </header>
+    <div class="account-grid">
+      <form class="panel form" id="profile-form" novalidate>
+        <div class="head"><h2>Profile and contact</h2></div>
+        ${field("full_name", "Full name", 'autocomplete="name" maxlength="80"')}
+        <label class="field"><span>Email</span><input value="${esc(p.email)}" disabled></label>
+        <p class="muted small field-note">Your email comes from your Google sign-in and can't be changed here.</p>
+        <div class="cols">${field("phone", "Mobile number", 'inputmode="tel" autocomplete="tel" placeholder="10-digit number"')}${field("alt_phone", "Alternate number", 'inputmode="tel" placeholder="Optional"')}</div>
+        <label class="check"><input type="checkbox" name="whatsapp_updates" ${p.whatsapp_updates ? "checked" : ""}> <span>Send my order updates on WhatsApp</span></label>
+        <p class="error" id="profile-error" hidden></p>
+        <button class="btn primary" id="profile-save">Save changes</button>
+      </form>
+      <div class="panel addresses">
+        <div class="head row-between"><h2>Saved addresses</h2><button type="button" class="btn small" id="add-address">Add address</button></div>
+        <div class="addr-list">${addresses.map(card).join("") || '<p class="muted">No saved addresses yet. Save one and checkout fills it in for you.</p>'}</div>
+      </div>
+    </div>
+    <nav class="account-links" aria-label="More">
+      <a href="#/orders"><strong>My orders</strong><span class="muted">Track, cancel or review</span></a>
+      <a href="#/wishlist"><strong>Wishlist</strong><span class="muted">${wish.size} saved</span></a>
+      ${activeTiers().length ? '<a href="#/membership"><strong>Membership</strong><span class="muted">Save on every order</span></a>' : ""}
+      <a href="#/help"><strong>Help and contact</strong><span class="muted">We reply within a day</span></a>
+    </nav>
+  </section>`;
+  const form = document.getElementById("profile-form");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const v = Object.fromEntries(new FormData(form));
+    const box = document.getElementById("profile-error");
+    const fail = (message) => { box.textContent = message; box.hidden = false; };
+    box.hidden = true;
+    const values = { full_name: v.full_name.trim(), phone: cleanPhone(v.phone), alt_phone: cleanPhone(v.alt_phone), whatsapp_updates: Boolean(v.whatsapp_updates) };
+    if (values.full_name.length < 2) return fail("Please enter your full name.");
+    if (values.phone && !INDIAN_MOBILE.test(values.phone)) return fail("Please enter a valid 10-digit mobile number.");
+    if (values.alt_phone && !/^[0-9]{10}$/.test(values.alt_phone)) return fail("Please enter a valid 10-digit alternate number.");
+    if (values.whatsapp_updates && !values.phone) return fail("Add your mobile number to get WhatsApp updates.");
+    const button = document.getElementById("profile-save");
+    button.disabled = true;
+    try {
+      const saved = await api.updateMyProfile(values);
+      store.profile = { ...store.profile, ...saved };
+      drawNav();
+      toast("Profile saved");
+      pageAccount();
+    } catch (error) {
+      fail(error.message);
+      button.disabled = false;
+    }
+  });
+  document.getElementById("add-address").addEventListener("click", async () => {
+    if (await addressForm({ full_name: p.full_name || "", phone: p.phone || "" }, { makeDefault: !addresses.length })) pageAccount();
+  });
+  app.querySelectorAll(".addr").forEach((el) => {
+    const a = addresses.find((x) => x.id === el.dataset.id);
+    el.querySelector("[data-edit]").addEventListener("click", async () => { if (await addressForm(a)) pageAccount(); });
+    el.querySelector("[data-default]")?.addEventListener("click", async () => { await api.setDefaultAddress(a.id); toast("Default address changed"); pageAccount(); });
+    el.querySelector("[data-delete]").addEventListener("click", async () => {
+      if (!confirm(`Remove the ${a.label.toLowerCase()} address?`)) return;
+      await api.deleteAddress(a.id);
+      toast("Address removed");
+      pageAccount();
+    });
+  });
+}
+
 function needSignIn(message) {
   app.innerHTML = `<section class="section first empty"><h2>Please sign in</h2><p class="muted">${esc(message)}</p><button class="btn primary" id="need">Sign in</button></section>`;
   document.getElementById("need").addEventListener("click", () => signInModal(message));
@@ -814,8 +988,11 @@ async function pageCheckout() {
   if (!lines.length) return pageBag();
   if (!store.profile) return needSignIn("Sign in to finish your order. Your bag is saved.");
   const openedAt = location.hash;
-  const [pastOrders, membership] = await Promise.all([api.myOrders(store.profile.id).catch(() => []), api.membership().catch(() => null)]);
-  const previous = pastOrders[0] || {};
+  const [pastOrders, membership, saved] = await Promise.all([api.myOrders(store.profile.id).catch(() => []), api.membership().catch(() => null), api.myAddresses().catch(() => [])]);
+  const home = saved.find((a) => a.is_default) || saved[0];
+  const previous = home
+    ? { customer_name: home.full_name, phone: home.phone, address_line: [home.address_line, home.landmark && `near ${home.landmark}`].filter(Boolean).join(", "), city: home.city, state: home.state, pincode: home.pincode }
+    : pastOrders[0] || { phone: store.profile.phone || "" };
   if (location.hash !== openedAt) return;
   const memberTier = membership?.tier || null;
   const memberPct = memberTier?.discount_pct || 0;
@@ -827,12 +1004,14 @@ async function pageCheckout() {
   const field = (name, label, value, attrs = "") => `<label class="field"><span>${label}</span><input name="${name}" value="${esc(value)}" required ${attrs}></label>`;
   app.innerHTML = `<section class="section first two">
     <form id="checkout" class="panel form" novalidate>
-      <div class="head"><h2>Delivery details</h2></div>
+      <div class="head"><h2>Delivery details</h2><a class="more" href="#/account">Manage addresses</a></div>
+      ${saved.length > 1 ? `<div class="saved-addr" role="group" aria-label="Saved addresses">${saved.map((a) => `<button type="button" class="chip ${a === home ? "on" : ""}" data-addr="${esc(a.id)}">${esc(a.label)} · ${esc(a.city)}</button>`).join("")}</div>` : ""}
       ${field("name", "Full name", previous.customer_name || store.profile.full_name || "", 'autocomplete="name"')}
       ${field("phone", "Mobile number", previous.phone || "", 'inputmode="tel" autocomplete="tel" placeholder="10-digit number"')}
       ${field("line", "Address", previous.address_line || "", 'autocomplete="street-address" placeholder="House, street, area"')}
       <div class="cols">${field("city", "City", previous.city || "", 'autocomplete="address-level2"')}${field("state", "State", previous.state || "", 'autocomplete="address-level1"')}</div>
       ${field("pincode", "PIN code", previous.pincode || "", 'inputmode="numeric" maxlength="6" autocomplete="postal-code"')}
+      ${saved.length ? "" : '<label class="check"><input type="checkbox" name="save_address" checked> <span>Save this address to my profile</span></label>'}
       <label class="field"><span>Note (optional)</span><input name="note" maxlength="300"></label>
       <div class="coupon-row">
         <label class="field"><span>Coupon code (optional)</span><input id="coupon-code" maxlength="20" autocomplete="off" autocapitalize="characters"></label>
@@ -867,6 +1046,12 @@ async function pageCheckout() {
   };
   showSum();
   form.addEventListener("change", (event) => { if (event.target.name === "payment") showSum(); });
+  form.querySelectorAll("[data-addr]").forEach((b) => b.addEventListener("click", () => {
+    const a = saved.find((x) => x.id === b.dataset.addr);
+    const set = { name: a.full_name, phone: a.phone, line: [a.address_line, a.landmark && `near ${a.landmark}`].filter(Boolean).join(", "), city: a.city, state: a.state, pincode: a.pincode };
+    Object.entries(set).forEach(([k, v]) => { form.elements[k].value = v; });
+    form.querySelectorAll("[data-addr]").forEach((x) => x.classList.toggle("on", x === b));
+  }));
   const couponInput = document.getElementById("coupon-code");
   const couponButton = document.getElementById("coupon-apply");
   const couponMessage = document.getElementById("coupon-msg");
@@ -926,6 +1111,10 @@ async function pageCheckout() {
         chosen().id,
         coupon?.code || "",
       );
+      if (values.save_address) {
+        api.saveAddress({ label: "Home", full_name: values.name.trim(), phone, address_line: values.line.trim(), city: values.city.trim(),
+          state: values.state.trim(), pincode: values.pincode.trim(), is_default: true }).catch(() => {});
+      }
       bag = [];
       writeBag();
       if (result.pay_now > 0) {
@@ -1203,6 +1392,7 @@ async function route() {
       else if (page === "bag") pageBag();
       else if (page === "checkout") await pageCheckout();
       else if (page === "orders") await pageOrders();
+      else if (page === "account") await pageAccount();
       else if (page === "help") await pageHelp();
       else if (page === "membership") await pageMembership();
       else if (page === "pay") await pagePay(arg);
