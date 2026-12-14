@@ -212,9 +212,12 @@ function card(p) {
   const first = p.colors?.[0];
   let art;
   if (printed) {
-    // With a model photo, hovering the card shows the tee being worn; otherwise it flips to the chest print.
-    const reveal = p.model_image ? `<img class="photo" src="${esc(p.model_image)}" alt="" loading="lazy">` : tee(p, "front", false, first?.hex);
-    art = `<div class="flip tee-flip"><div class="side a">${tee(p, "back", false, first?.hex)}</div><div class="side b${p.model_image ? " on-model" : ""}">${reveal}</div></div>`;
+    // The real tee photo (back print) first; hovering shows it worn, or else the chest print.
+    const [backPhoto, frontPhoto] = p.gallery || [];
+    const front = p.model_image || frontPhoto;
+    const reveal = front ? `<img class="photo" src="${esc(front)}" alt="" loading="lazy">` : tee(p, "front", false, first?.hex);
+    const face = backPhoto ? `<img class="photo" src="${esc(backPhoto)}" alt="${esc(p.name)} t-shirt, back print" loading="lazy">` : tee(p, "back", false, first?.hex);
+    art = `<div class="flip tee-flip"><div class="side a">${face}</div><div class="side b${front ? " on-model" : ""}">${reveal}</div></div>`;
   } else {
     const second = [...(first?.images || []), ...(p.gallery || [])][1];
     art = second
@@ -336,7 +339,7 @@ function hero(layout) {
     ? { kicker: esc(h.kicker), title: `${esc(h.line1)}<br><em>${esc(h.line2)}</em>`, body: esc(h.text) }
     : { kicker: "Welcome back", title: `Namaste,<br><em>${esc(firstName())}.</em>`, body: "New arrivals and fresh deals are waiting below. Your orders are one tap away." };
   const tile = (p, cls) => (p ? `<a class="hero-tile ${isPrinted(p) ? "tile-tee" : "tile-saree"} ${p.model_image ? "has-photo" : ""} ${cls}" href="#/p/${esc(p.slug)}">
-      <div class="hero-pic">${p.model_image ? `<img class="photo" src="${esc(p.model_image)}" alt="${esc(p.name)} worn by a model" loading="eager">` : isPrinted(p) ? tee(p, "back", true, p.colors?.[0]?.hex) : productArt(p, { eager: true })}</div>
+      <div class="hero-pic">${p.model_image ? `<img class="photo" src="${esc(p.model_image)}" alt="${esc(p.name)} worn by a model" loading="eager">` : isPrinted(p) && p.gallery?.[0] ? `<img class="photo" src="${esc(p.gallery[0])}" alt="${esc(p.name)} t-shirt" loading="eager">` : isPrinted(p) ? tee(p, "back", true, p.colors?.[0]?.hex) : productArt(p, { eager: true })}</div>
       <span class="hero-label"><small>${esc(categoryOf(p).name)}</small><b>${esc(p.name)}</b><em>${money(p.price_inr)}</em></span>
     </a>` : `<a class="hero-tile tile-tee ${cls}" href="#/shop"><div class="hero-pic">${tee({}, "back", true, "#111114")}</div><span class="hero-label"><small>New in</small><b>Arriving soon</b></span></a>`);
   const cats = liveCategories().slice(0, 2);
@@ -652,9 +655,11 @@ function pageProduct(slug) {
   const printed = isPrinted(p);
   const colors = p.colors || [];
   let color = colors[0] || null;
-  const fixedSlides = printed ? [{ side: "back", label: "Back" }, { side: "front", label: "Front" }] : [];
+  // Printed tees with real photos show those (back, then front) instead of the drawn tee.
+  const teePhotos = printed && p.gallery?.length ? p.gallery.map((src, i) => ({ src, label: ["Back", "Front"][i] || `Photo ${i + 1}` })) : null;
+  const fixedSlides = teePhotos || (printed ? [{ side: "back", label: "Back" }, { side: "front", label: "Front" }] : []);
   if (p.model_image) fixedSlides.unshift({ src: p.model_image, label: "On model" });
-  (p.gallery || []).forEach((src, i) => fixedSlides.push({ src, label: `Photo ${i + 1}` }));
+  if (!teePhotos) (p.gallery || []).forEach((src, i) => fixedSlides.push({ src, label: `Photo ${i + 1}` }));
   const slidesFor = (c) => {
     const list = [...(c?.images || []).map((src, i) => ({ src, label: `${c.name} photo ${i + 1}` })), ...fixedSlides];
     return list.length ? list : [{ art: true, label: p.name }];
