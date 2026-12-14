@@ -169,7 +169,7 @@ function drawFooter() {
       <p class="muted">${esc(store.settings.home_layout?.footer_text || "Original graphic tees for night people, printed after you order. A new design drops every day.")}</p>
       ${s.business_address ? `<p class="muted small">AfterHours, ${esc(s.business_address)}</p>` : ""}
     </div>
-    <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a></nav>
+    <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a><a href="tees/">All tees, one page</a></nav>
     <nav class="foot-col" aria-label="Help"><strong>Help</strong><a href="#/orders">My orders</a><a href="#/help">Contact us</a>
       <a href="privacy.html">Privacy Policy</a>
       ${s.instagram_url ? `<a href="${esc(s.instagram_url)}" target="_blank" rel="noopener">Instagram</a>` : ""}
@@ -582,7 +582,7 @@ function pageShop(collection = "") {
   pageList(`shop:${collection}`, { title: collection || "Shop everything", kicker: "The catalogue", intro: collection ? "" : "Every category, every collection, in one place.", items, chips: categoryChips("") });
 }
 
-const searchText = (p) => [p.name, p.tagline, p.collection, p.description, categoryOf(p).name, ...Object.values(p.details || {}).map(String), ...(p.colors || []).map((c) => c.name)].join(" ").toLowerCase();
+const searchText = (p) => [p.name, p.tagline, p.collection, p.description, ...(p.keywords || []),categoryOf(p).name, ...Object.values(p.details || {}).map(String), ...(p.colors || []).map((c) => c.name)].join(" ").toLowerCase();
 function pageSearch(query) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const items = words.length ? visible().filter((p) => words.every((w) => searchText(p).includes(w))) : [];
