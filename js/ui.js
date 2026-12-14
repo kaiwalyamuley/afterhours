@@ -190,7 +190,7 @@ export function productArt(product, { side = "back", hex = "", eager = false, co
   return art === "saree" ? sareeArt(hex || pick?.hex) : itemArt(hex || pick?.hex);
 }
 
-/** The AfterHours wordmark, set in type so it reads on light and dark backgrounds. */
-export const wordmark = (extra = "") => `<span class="wordmark ${extra}"><i aria-hidden="true">✦</i>After<b>Hours</b></span>`;
+/** The Wear.AfterHours™ wordmark, set in type so it reads on light and dark backgrounds. */
+export const wordmark = (extra = "") => `<span class="wordmark ${extra}"><i aria-hidden="true">✦</i>Wear<u class="dot">.</u>After<b>Hours</b><sup class="tm">™</sup></span>`;
 
 export const colorTag =(name, hex, showHex = false) => (hex ? `<span class="color-tag"><i style="--c:${esc(hex)}"></i>${esc(name)}${showHex ? ` <code>${esc(hex)}</code>` : ""}</span>` : "");

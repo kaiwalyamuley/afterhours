@@ -108,7 +108,7 @@ function drawNav() {
   const signedIn = Boolean(store.profile);
   const query = location.hash.startsWith("#/search/") ? decodeURIComponent(location.hash.slice(9)) : "";
   document.getElementById("nav").innerHTML = `<nav class="nav">
-    <div class="nav-left">${sideToggle()}<a class="brand" href="#/" aria-label="AfterHours home">${wordmark()}</a></div>
+    <div class="nav-left">${sideToggle()}<a class="brand" href="#/" aria-label="Wear.AfterHours home">${wordmark()}</a></div>
     <div class="nav-cats" aria-label="Categories">${liveCategories().slice(0, 5).map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Shop all</a></div>
     <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search graphic tees" aria-label="Search products" value="${esc(query)}"></form>
     <div class="links">
@@ -167,14 +167,14 @@ function drawFooter() {
   document.getElementById("footer").innerHTML = `<div class="foot">
     <div class="foot-brand">${wordmark()}
       <p class="muted">${esc(store.settings.home_layout?.footer_text || "Original graphic tees for night people, printed after you order. A new design drops every day.")}</p>
-      ${s.business_address ? `<p class="muted small">AfterHours, ${esc(s.business_address)}</p>` : ""}
+      ${s.business_address ? `<p class="muted small">Wear.AfterHours™, ${esc(s.business_address)}</p>` : ""}
     </div>
     <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a><a href="tees/">All tees, one page</a></nav>
     <nav class="foot-col" aria-label="Help"><strong>Help</strong><a href="#/orders">My orders</a><a href="#/help">Contact us</a>
       <a href="privacy.html">Privacy Policy</a>
       ${s.instagram_url ? `<a href="${esc(s.instagram_url)}" target="_blank" rel="noopener">Instagram</a>` : ""}
     </nav>
-    <p class="foot-legal muted small">© ${new Date().getFullYear()} AfterHours. Pay by ${esc(paymentText())}.</p>
+    <p class="foot-legal muted small">© ${new Date().getFullYear()} Wear.AfterHours™. Pay by ${esc(paymentText())}.</p>
   </div>`;
 }
 
@@ -193,7 +193,7 @@ const trustItems = () => [
   ["Safe Google sign-in", "We never see or store your Google password."],
 ];
 
-const trustStrip = () => `<section class="trust" aria-label="Why shop with AfterHours">${trustItems().map(([title, text]) => `<div><strong>${title}</strong><span class="muted">${text}</span></div>`).join("")}</section>`;
+const trustStrip = () => `<section class="trust" aria-label="Why shop with Wear.AfterHours">${trustItems().map(([title, text]) => `<div><strong>${title}</strong><span class="muted">${text}</span></div>`).join("")}</section>`;
 
 /* ---------- catalogue pieces ---------- */
 const visible = () => store.products.filter((p) => p.status !== "hidden");
@@ -264,7 +264,7 @@ function lookbook(layout) {
   return `<section class="section">
     <div class="head center"><span class="kicker">Lookbook</span><h2>${esc(layout.lookbook_title || "Worn after hours")}</h2></div>
     <div class="lookbook" tabindex="0" aria-label="Lookbook photos">${photos.map((ph) => {
-      const img = `<img src="${esc(ph.src)}" alt="${esc(ph.caption || "AfterHours lookbook photo")}" loading="lazy">`;
+      const img = `<img src="${esc(ph.src)}" alt="${esc(ph.caption || "Wear.AfterHours lookbook photo")}" loading="lazy">`;
       const inner = `${img}${ph.caption ? `<span class="look-cap">${esc(ph.caption)}</span>` : ""}`;
       return ph.link ? `<a class="look" href="${esc(ph.link)}">${inner}</a>` : `<figure class="look">${inner}</figure>`;
     }).join("")}</div>
@@ -407,7 +407,7 @@ async function pageMembership() {
   }
   const upi = store.settings.prepaid_discount_pct && hasUpi();
   app.innerHTML = `<section class="section first">
-    <div class="head"><span class="mono kicker">AfterHours members</span><h2>Keep coming back. Pay less.</h2></div>
+    <div class="head"><span class="mono kicker">Wear.AfterHours members</span><h2>Keep coming back. Pay less.</h2></div>
     ${panel}
     <div class="tiers">${tiers.map((t) => `<div class="tier ${status?.tier?.name === t.name ? "hot" : ""}"><span class="mono">${esc(t.name)}</span><strong>${t.discount_pct}% off</strong><span class="muted">From ${orderWord(t.min_orders)}</span></div>`).join("")}</div>
     <ul class="member-rules">
@@ -978,7 +978,7 @@ async function pagePay(orderId) {
       <span class="mono kicker">Order ${esc(order.order_no)}</span>
       <p class="pay-amount">${money(order.amount_due_now)}</p>
       ${order.payment_status === "failed" ? '<p class="error">We could not find your last payment. Please pay again, or contact us if money left your account.</p>' : ""}
-      ${s.upi_qr_url ? `<div class="qr"><img src="${esc(s.upi_qr_url)}" alt="UPI QR code for AfterHours"></div>` : '<p class="muted">Open any UPI app, choose <strong>Pay to UPI ID</strong>, and paste the ID below.</p>'}
+      ${s.upi_qr_url ? `<div class="qr"><img src="${esc(s.upi_qr_url)}" alt="UPI QR code for Wear.AfterHours"></div>` : '<p class="muted">Open any UPI app, choose <strong>Pay to UPI ID</strong>, and paste the ID below.</p>'}
       <p class="pay-exact">${s.upi_qr_url ? "Scan, then enter" : "Enter"} exactly <strong>${money(order.amount_due_now)}</strong></p>
       <p class="muted small">Add ${esc(order.order_no)} in the payment note if your app allows it.</p>
       <div class="upi-copy"><span class="muted small">UPI ID</span><code>${esc(s.upi_id)}</code><button type="button" class="btn small" id="copy-upi">Copy</button></div>
@@ -1154,7 +1154,7 @@ async function pageHelp() {
       <div class="panel"><div class="head"><h3>Send us a message</h3></div>${formOrPrompt}</div>
       <div><div class="head"><h3>Common questions</h3></div>${faq()}</div>
     </div>
-    ${s.business_address ? `<div class="panel seller"><span class="mono muted">Seller details</span><p><strong>AfterHours</strong><br>${esc(s.business_address)}</p></div>` : ""}
+    ${s.business_address ? `<div class="panel seller"><span class="mono muted">Seller details</span><p><strong>Wear.AfterHours™</strong><br>${esc(s.business_address)}</p></div>` : ""}
   </section>`;
   document.getElementById("help-signin")?.addEventListener("click", () => signInModal("Sign in to send us a message."));
   const form = document.getElementById("help-form");
