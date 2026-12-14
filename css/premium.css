@@ -277,3 +277,8 @@ html.street .circle-pic, html.street .circle.is-tee .circle-pic { background: va
   html.street .nav .icon-link:not(.search-link) { display: none; }
   html.street .wordmark { letter-spacing: .22em; }
 }
+@media (max-width: 900px) {
+  html.street .nav { flex-wrap: nowrap; }
+  html.street .nav .links { flex-wrap: nowrap; }
+  html.street .nav .bag-word { display: none; }
+}
