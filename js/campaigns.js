@@ -9,7 +9,7 @@ const percent = (n) => `${Math.round(n)}%`;
 const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const spendOf = (c) => (c.costs || []).reduce((sum, line) => sum + (Number(line.amount_inr) || 0), 0);
-const GROUP_NAMES = { "christmas game": "Christmas game prizes", "review thank-you": "Review thank-you coupons" };
+const GROUP_NAMES = { "christmas game": "Christmas game prizes", "review thank-you": "Review thank-you coupons", gift: "Gifts to people you know" };
 
 export async function drawCampaigns(body, ctx) {
   const [campaigns, orders, coupons, record, overrides] = await Promise.all([
@@ -97,8 +97,8 @@ export async function drawCampaigns(body, ctx) {
 
   const edit = (c) => {
     const value = c ? structuredClone(c) : { name: "", starts_on: today, ends_on: today, coupon_codes: [], coupon_notes: [], collections: [], costs: [], note: "" };
-    const storeCodes = coupons.filter((k) => !k.owner_user).map((k) => k.code);
-    const groups = [...new Set(coupons.filter((k) => k.owner_user && k.note).map((k) => k.note))];
+    const storeCodes = coupons.filter((k) => !k.owner_user && k.note !== "gift").map((k) => k.code);
+    const groups = [...new Set(coupons.filter((k) => (k.owner_user || k.note === "gift") && k.note).map((k) => k.note))];
     const collections = [...new Set(products.map((p) => p.collection).filter(Boolean))];
     const checks = (name, list, chosen, labelOf = (x) => x) => list.length
       ? `<div class="pick-list">${list.map((x) => `<label class="check"><input type="checkbox" name="${name}" value="${esc(x)}" ${chosen.includes(x) ? "checked" : ""}><span>${esc(labelOf(x))}</span></label>`).join("")}</div>`

@@ -8,6 +8,7 @@ import { drawCategories } from "./categories-manager.js";
 import { drawPages } from "./pages.js";
 import { drawMembers } from "./members.js";
 import { drawCampaigns } from "./campaigns.js";
+import { drawGiftCoupons } from "./gift-coupons.js";
 
 export async function pendingCount() {
   const orders = await api.allOrders();
@@ -441,12 +442,14 @@ async function drawReviews(body, ctx) {
 
 async function drawCoupons(body, ctx) {
   const all = await api.coupons();
-  const coupons = all.filter((c) => !c.owner_user);
+  const gifts = all.filter((c) => c.note === "gift");
+  const coupons = all.filter((c) => !c.owner_user && c.note !== "gift");
   const thanks = all.filter((c) => c.note === "review thank-you");
   const s = ctx.store.settings;
   const describe = (c) => `${c.kind === "percent" ? `${c.value}% off` : `${money(c.value)} off`}${c.max_discount_inr ? `, up to ${money(c.max_discount_inr)}` : ""}${c.min_order_inr ? `, orders over ${money(c.min_order_inr)}` : ""}`;
   const isExpired = (c) => c.expires_at && new Date(c.expires_at) < new Date();
-  body.innerHTML = `<form id="reward-form" class="panel form reward-settings">
+  body.innerHTML = `<div class="team gift-area" id="gift-area"></div>
+    <form id="reward-form" class="panel form reward-settings">
       <h3>Thank-you coupon for reviews</h3>
       <p class="muted small">After a customer's first review, whatever the rating, they get a personal coupon that only works on their account, once. Reviews that earned one are marked publicly, as Indian advertising rules expect.</p>
       <label class="check"><input type="checkbox" name="on" ${s.review_reward_on ? "checked" : ""}> <span>Give a thank-you coupon for a first review</span></label>
@@ -489,6 +492,7 @@ async function drawCoupons(body, ctx) {
       <div class="row"><button class="btn small" data-coupon="${esc(c.id)}" data-active="${c.active ? "" : "1"}">${c.active ? "Turn off" : "Turn on"}</button></div>
     </article>`).join("") || '<p class="muted">No coupons yet.</p>'}</div>
   </div>`;
+  drawGiftCoupons(body.querySelector("#gift-area"), gifts, () => drawCoupons(body, ctx));
   body.querySelector("#reward-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const f = event.target.elements;

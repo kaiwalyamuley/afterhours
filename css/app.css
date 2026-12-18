@@ -1200,3 +1200,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .cost-line { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .cost-line input:first-child { flex: 1; }
 .cost-line input[type="number"] { width: 110px; }
+
+/* ---------- Coupons: gifts for people you know ---------- */
+.gift-area { margin: 16px 0; }
+.gift-preview { padding: 12px 14px; border-radius: 10px; background: var(--panel-2); font-size: 14px; }
+.gift-preview p { margin: 6px 0 0; white-space: normal; }
+.gift-list { display: grid; gap: 10px; }
+.gift-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.gift-row:last-child { border-bottom: 0; }
+.gift-row .grow { flex: 1 1 220px; min-width: 0; }
+.gift-row p { margin: 2px 0 0; }
