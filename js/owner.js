@@ -57,6 +57,24 @@ function itemArt(item, products) {
   return tee(item, "back", false, item.color_hex);
 }
 
+/** A ready-to-send WhatsApp message to the customer that fits where the order is. */
+function customerMessage(o) {
+  const first = (o.customer_name || "").trim().split(/\s+/)[0] || "there";
+  const what = o.order_items.map((i) => `${i.name}${i.color_name ? ` (${i.color_name})` : ""} × ${i.quantity}`).join(", ");
+  const head = `Hi ${first}, this is Wear.AfterHours about your order ${o.order_no} (${what}, ${money(o.total_inr)}).`;
+  const track = o.tracking_no ? ` Track it here: https://shiprocket.co/tracking/${encodeURIComponent(o.tracking_no)}` : "";
+  const body = {
+    pending: "Thanks for ordering! We've received it and will confirm it shortly.",
+    accepted: "Good news: your order is confirmed and goes to print next.",
+    printing: "Your order is being printed right now. We'll message you once it ships.",
+    dispatched: `Your order is on its way${o.courier_name ? ` with ${o.courier_name}` : ""}!${track}`,
+    delivered: "Your order was delivered. We hope you love it! A quick review would mean a lot: https://wearafterhours.store/#/orders",
+    rejected: "We're sorry, we couldn't take this order.",
+    cancelled: "Your order has been cancelled.",
+  }[o.status] || "";
+  return `${head} ${body}`.trim();
+}
+
 function orderCard(order, products = []) {
   const digits = order.phone.replace(/\D/g, "").slice(-10);
   return `<article class="panel order">
@@ -73,7 +91,7 @@ function orderCard(order, products = []) {
     </div>`).join("")}
     <div class="ship">
       <p><strong>${esc(order.customer_name)}</strong><br>${esc(order.address_line)}<br>${esc(order.city)}, ${esc(order.state)} ${esc(order.pincode)}</p>
-      <p class="contact"><a href="tel:+91${digits}">+91 ${digits}</a> <a href="https://wa.me/91${digits}" target="_blank" rel="noopener">WhatsApp</a></p>
+      <p class="contact"><a href="tel:+91${digits}">+91 ${digits}</a> <a class="wa-link" href="https://wa.me/91${digits}?text=${encodeURIComponent(customerMessage(order))}" target="_blank" rel="noopener">WhatsApp customer</a></p>
       ${order.customer_note ? `<p class="muted">Note: ${esc(order.customer_note)}</p>` : ""}
       ${order.tracking_no ? `<p class="mono small">Tracking: ${esc(order.tracking_no)}${order.courier_name ? ` · ${esc(order.courier_name)}` : ""}${order.shipping_status ? ` · ${esc(order.shipping_status)}` : ""}</p>` : ""}
       ${order.pickup_location ? `<p class="small muted">Pickup from ${esc(order.pickup_location)}</p>` : ""}

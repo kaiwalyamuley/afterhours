@@ -1167,6 +1167,7 @@ async function pageCheckout() {
       }
       bag = [];
       writeBag();
+      sessionStorage.setItem("ah_just_ordered", result.order_id);
       if (result.pay_now > 0) {
         playOrderPlaced({ orderNo: result.order_no, total: result.total_inr, note: `One last step: pay ${money(result.pay_now)} by UPI.` });
         location.hash = `#/pay/${result.order_id}`;
@@ -1315,7 +1316,11 @@ async function pageOrders() {
     app.innerHTML = `<section class="section first empty"><h2>No orders yet</h2><a class="btn primary" href="#/shop">Start shopping</a></section>`;
     return;
   }
+  const justPlaced = orders.find((o) => o.id === sessionStorage.getItem("ah_just_ordered"));
+  const wa = Boolean(storeWhatsApp());
   app.innerHTML = `<section class="section first"><div class="head"><h2>Your orders</h2></div>
+    ${justPlaced && wa ? `<div class="panel wa-banner"><div><h3>Order ${esc(justPlaced.order_no)} placed</h3><p class="muted small">Send us your order details on WhatsApp so we can confirm it faster. You can also chat with us there about sizes, colours or delivery.</p></div>
+      <a class="btn wa-btn" data-wa-sent href="${esc(waLink(orderMessage(justPlaced)))}" target="_blank" rel="noopener">${WA_ICON}Send order on WhatsApp</a></div>` : ""}
     <div class="stack">${orders.map((o) => `<article class="panel order">
       <header class="row-between"><div><span class="mono">${esc(o.order_no)}</span><p class="muted small">${when(o.created_at)}</p></div><span class="status ${o.status}">${STATUS[o.status].label}</span></header>
       ${timeline(o.status)}
@@ -1333,8 +1338,10 @@ async function pageOrders() {
       ${o.cancel_reason ? `<p class="reason-note">Reason: ${esc(o.cancel_reason)}</p>` : ""}
       ${o.status === "pending" && ["cod", "awaiting", "failed"].includes(o.payment_status) ? `<button class="btn small" data-cancel="${esc(o.id)}">Cancel order</button>` : ""}
       ${o.status === "pending" && ["submitted", "verified"].includes(o.payment_status) ? `<p class="muted small">Need to cancel a paid order? <a class="inline-link" href="#/help">Contact us</a></p>` : ""}
+      ${wa ? `<a class="btn small wa-btn" href="${esc(waLink(`Hi Wear.AfterHours! A question about my order ${o.order_no}:`))}" target="_blank" rel="noopener">${WA_ICON}Chat about this order</a>` : ""}
     </article>`).join("")}</div></section>`;
   reveal(app);
+  app.querySelector("[data-wa-sent]")?.addEventListener("click", () => sessionStorage.removeItem("ah_just_ordered"));
   app.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", () => reviewForm(b.dataset.review, b.dataset.name, mine.get(b.dataset.review))));
   app.querySelectorAll("[data-cancel]").forEach((b) => b.addEventListener("click", async () => {
     const reason = await pickReason("Why are you cancelling?", "Tap a reason and your order will be cancelled.", CUSTOMER_REASONS);
@@ -1425,6 +1432,40 @@ function notFound() {
   app.innerHTML = `<section class="section first empty"><h2>We couldn't find that page</h2><a class="btn primary" href="#/">Back home</a></section>`;
 }
 
+/* ---------- WhatsApp ---------- */
+const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.2Z"/></svg>';
+const storeWhatsApp = () => (store.settings.support_phone || "").replace(/\D/g, "").slice(-10);
+const waLink = (text) => `https://wa.me/91${storeWhatsApp()}?text=${encodeURIComponent(text)}`;
+const sizeWord = (size) => (size === FREE_SIZE ? "Free size" : `Size ${size}`);
+const PAY_WORDS = { cod: "Cash on delivery", prepaid: "Paid in full by UPI", advance: "UPI advance, rest on delivery" };
+
+/** The message a customer sends the store about an order: everything the owner needs at a glance. */
+function orderMessage(o) {
+  return [
+    `Hi Wear.AfterHours! I just placed order ${o.order_no}.`,
+    "",
+    ...o.order_items.map((i) => `• ${i.name}${i.color_name ? ` (${i.color_name})` : ""}, ${sizeWord(i.size)} × ${i.quantity}`),
+    "",
+    `Total: ${money(o.total_inr)} · ${PAY_WORDS[o.payment_method] || o.payment_method}`,
+    `Deliver to: ${o.customer_name}, ${o.city}, ${o.state} ${o.pincode}`,
+  ].join("\n");
+}
+
+/** The floating chat button: its message mentions the product when there is one on screen. */
+function drawWhatsApp(page, arg) {
+  let fab = document.getElementById("wa-fab");
+  const digits = storeWhatsApp();
+  if (!digits || ["checkout", "pay"].includes(page)) { fab?.remove(); return; }
+  if (!fab) {
+    document.body.insertAdjacentHTML("beforeend", `<a id="wa-fab" class="wa-fab" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">${WA_ICON}<span>Chat with us</span></a>`);
+    fab = document.getElementById("wa-fab");
+  }
+  const product = page === "p" && visible().find((x) => x.slug === arg);
+  fab.href = waLink(product
+    ? `Hi Wear.AfterHours! I have a question about ${product.name}: https://wearafterhours.store/#/p/${product.slug}`
+    : "Hi Wear.AfterHours! I have a question.");
+}
+
 /* ---------- privacy-friendly visit counting ----------
    A random browser id (no name, email, account or IP address) lets the owner count visitors.
    Browsers that ask not to be tracked, and staff accounts, are never counted. */
@@ -1468,6 +1509,7 @@ async function route() {
   const [, page = "", arg = "", arg2 = ""] = (location.hash || "#/").split("/");
   if (page === "sarees" || page === "tees") return location.replace(`#/c/${page === "sarees" ? "saree" : "tee"}${arg ? `/${arg}` : ""}`);
   countVisit(page, arg);
+  drawWhatsApp(page, arg);
   if (page !== "p") filterColour = "";
   await pageSwap(app, async () => {
     window.scrollTo({ top: 0, behavior: "instant" });
