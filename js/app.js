@@ -23,6 +23,7 @@ let bag = readBag();
 const writeBag = () => {
   try { localStorage.setItem(BAG_KEY, JSON.stringify(bag)); } catch { /* the bag still works for this visit */ }
   drawNav();
+  drawBagNudge();
 };
 const bagCount = () => bag.reduce((sum, line) => sum + line.quantity, 0);
 const colorChoice = (product, hex) => {
@@ -41,8 +42,58 @@ function addToBag(productId, size, color = "") {
   const line = bag.find((l) => l.product_id === productId && l.size === size && (l.color || "") === color);
   if (line) line.quantity = Math.min(10, line.quantity + 1);
   else bag.push({ product_id: productId, size, color, quantity: 1 });
+  bagNudgeHidden = false;
   writeBag();
-  toast(size === FREE_SIZE ? "Added to bag" : `Added to bag, size ${size}`);
+  drawBagNudge(size === FREE_SIZE ? "Added to your bag" : `Added to your bag, size ${size}`);
+}
+
+/* ---------- bag reminder ----------
+   While something is in the bag, a small bar at the bottom shows what's in it, how close the shopper is to
+   free shipping, and a button to check out. Honest only: real totals, no fake timers or stock counts. */
+let bagNudgeHidden = sessionStorage.getItem("ah_nudge_hidden") === "1";
+let bagNudgeTimer = 0;
+function freeShippingText(subtotal) {
+  const { free_shipping_over: free, shipping_inr: fee } = store.settings;
+  if (!fee) return "";
+  if (subtotal >= free) return "You've unlocked free shipping";
+  return `Add ${money(free - subtotal)} more for free shipping`;
+}
+function drawBagNudge(headline = "") {
+  let bar = document.getElementById("bag-nudge");
+  const [, page = ""] = (location.hash || "#/").split("/");
+  const lines = store.products.length ? bagLines() : [];
+  if (!lines.length || ["bag", "checkout", "pay"].includes(page) || (bagNudgeHidden && !headline)) { bar?.remove(); return; }
+  const count = lines.reduce((sum, l) => sum + l.quantity, 0);
+  const { subtotal } = totals(lines);
+  const free = store.settings.free_shipping_over;
+  const progress = store.settings.shipping_inr ? Math.min(100, Math.round((subtotal / free) * 100)) : 100;
+  const first = lines[lines.length - 1];
+  const thumb = first.choice?.images?.[0] || first.product.gallery?.[0] || first.product.model_image;
+  if (!bar) {
+    document.body.insertAdjacentHTML("beforeend", '<aside id="bag-nudge" class="bag-nudge" aria-label="Your bag"></aside>');
+    bar = document.getElementById("bag-nudge");
+  }
+  const upi = store.settings.prepaid_discount_pct && hasUpi() ? ` · ${store.settings.prepaid_discount_pct}% off paying by UPI` : "";
+  bar.innerHTML = `<a class="bn-main" href="#/bag">
+      <span class="bn-thumb">${thumb ? `<img src="${esc(thumb)}" alt="">` : ""}<b>${count}</b></span>
+      <span class="bn-text"><strong>${esc(headline || (count === 1 ? "1 item is waiting in your bag" : `${count} items are waiting in your bag`))}</strong>
+        <small>${money(subtotal)}${freeShippingText(subtotal) ? ` · ${esc(freeShippingText(subtotal))}` : ""}${esc(upi)}</small>
+        ${store.settings.shipping_inr ? `<i class="bn-track"><i style="width:${progress}%"></i></i>` : ""}</span>
+      <span class="btn primary small bn-go">Checkout</span>
+    </a>
+    <button type="button" class="bn-x" aria-label="Hide for now">×</button>`;
+  bar.querySelector(".bn-x").addEventListener("click", () => {
+    bagNudgeHidden = true;
+    sessionStorage.setItem("ah_nudge_hidden", "1");
+    bar.remove();
+  });
+  if (headline) {
+    bar.classList.remove("pop");
+    void bar.offsetWidth;
+    bar.classList.add("pop");
+    clearTimeout(bagNudgeTimer);
+    bagNudgeTimer = setTimeout(() => drawBagNudge(), 3500);
+  }
 }
 
 /* ---------- wishlist (kept in this browser) ---------- */
@@ -882,7 +933,7 @@ function pageBag() {
         <div class="qty"><button aria-label="Fewer" data-d="-1">−</button><span>${l.quantity}</span><button aria-label="More" data-d="1">+</button></div>
       </div>`).join("")}
     </div>
-    <aside class="panel">${summary(lines)}<a class="btn primary wide" href="#/checkout">Checkout</a></aside>
+    <aside class="panel">${store.settings.shipping_inr ? (() => { const { subtotal } = totals(lines); return `<div class="bag-free ${subtotal >= store.settings.free_shipping_over ? "done" : ""}"><p class="small"><strong>${esc(freeShippingText(subtotal))}</strong></p><i class="bn-track"><i style="width:${Math.min(100, Math.round((subtotal / store.settings.free_shipping_over) * 100))}%"></i></i></div>`; })() : ""}${summary(lines)}<a class="btn primary wide" href="#/checkout">Checkout</a></aside>
   </section>`;
   app.querySelectorAll(".line").forEach((row) => row.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => {
     const line = bag.find((l) => l.product_id === row.dataset.p && l.size === row.dataset.s && (l.color || "") === row.dataset.c);
@@ -1510,6 +1561,13 @@ async function route() {
   if (page === "sarees" || page === "tees") return location.replace(`#/c/${page === "sarees" ? "saree" : "tee"}${arg ? `/${arg}` : ""}`);
   countVisit(page, arg);
   drawWhatsApp(page, arg);
+  if (!sessionStorage.getItem("ah_welcomed") && bag.length) {
+    sessionStorage.setItem("ah_welcomed", "1");
+    setTimeout(() => drawBagNudge("Welcome back! Your picks are still in your bag"), 1500);
+  } else {
+    sessionStorage.setItem("ah_welcomed", "1");
+    drawBagNudge();
+  }
   if (page !== "p") filterColour = "";
   await pageSwap(app, async () => {
     window.scrollTo({ top: 0, behavior: "instant" });
