@@ -99,6 +99,15 @@ async function liveApi() {
     async updateCoupon(id, values) {
       unwrap(await db.from("coupons").update(values).eq("id", id));
     },
+    async logVisit({ visitor, session, path, source, device, signedIn }) {
+      await db.rpc("log_visit", { p_visitor: visitor, p_session: session, p_path: path, p_source: source, p_device: device, p_signed_in: signedIn });
+    },
+    async visitStats(days) {
+      return unwrap(await db.rpc("owner_visit_stats", { p_days: days }));
+    },
+    async customerProfiles() {
+      return unwrap(await db.from("profiles").select("id,role,created_at").order("created_at"));
+    },
     async reportOrders() {
       return unwrap(await db.from("orders").select(orderSelect).order("created_at", { ascending: false }).limit(5000));
     },

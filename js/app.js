@@ -217,18 +217,41 @@ const HOODIE_SIZE_CHART = [
   { size: "XXL", chest: 52, length: 31, shoulder: 25, fits: "42 to 44" },
 ];
 
+// Each card shows one of the product's colours, chosen at random once per visit, so a card keeps its
+// colour while browsing. Colours are dealt from a shuffled deck, so neighbouring cards differ.
+const cardColour = new Map();
+let colourDeck = [];
+let filterColour = "";
+function shownColour(p) {
+  const options = (p.colors || []).filter((c) => c.images?.length);
+  if (options.length < 2) return null;
+  const filtered = filterColour && options.find((c) => c.name === filterColour);
+  if (filtered) return filtered;
+  if (!cardColour.has(p.id)) {
+    const names = options.map((c) => c.name);
+    let pick = colourDeck.findIndex((name) => names.includes(name));
+    if (pick < 0) {
+      colourDeck = [...new Set([...colourDeck, ...names])].sort(() => Math.random() - 0.5);
+      pick = colourDeck.findIndex((name) => names.includes(name));
+    }
+    cardColour.set(p.id, colourDeck.splice(pick, 1)[0]);
+  }
+  return options.find((c) => c.name === cardColour.get(p.id)) || options[0];
+}
+
 function card(p) {
   const off = offPct(p);
   const soon = p.status === "coming_soon";
   const printed = isPrinted(p);
-  const first = p.colors?.[0];
+  const shown = printed ? shownColour(p) : null;
+  const first = shown || p.colors?.[0];
   let art;
   if (printed) {
-    // The real tee photo (back print) first; hovering shows it worn, or else the chest print.
-    const [backPhoto, frontPhoto] = p.gallery || [];
-    const front = p.model_image || frontPhoto;
+    // The real photo (back print) in this card's colour first; hovering shows it worn (black only), or the chest print.
+    const [backPhoto, frontPhoto] = shown ? shown.images : p.gallery || [];
+    const front = (!shown || shown === p.colors[0] ? p.model_image : null) || frontPhoto;
     const reveal = front ? `<img class="photo" src="${esc(front)}" alt="" loading="lazy">` : tee(p, "front", false, first?.hex);
-    const face = backPhoto ? `<img class="photo" src="${esc(backPhoto)}" alt="${esc(p.name)} ${garment(p)}, back print" loading="lazy">` : tee(p, "back", false, first?.hex);
+    const face = backPhoto ? `<img class="photo" src="${esc(backPhoto)}" alt="${esc(p.name)} ${shown ? `${esc(shown.name.toLowerCase())} ` : ""}${garment(p)}, back print" loading="lazy">` : tee(p, "back", false, first?.hex);
     art = `<div class="flip tee-flip${backPhoto ? " full" : ""}"><div class="side a">${face}</div><div class="side b${front ? " on-model" : ""}">${reveal}</div></div>`;
   } else {
     const second = [...(first?.images || []), ...(p.gallery || [])][1];
@@ -546,6 +569,8 @@ function pageList(key, { title, kicker, intro, theme = "", items, category = nul
     return Object.entries(filt.specs).every(([k, v]) => skip === k || !v || p.details?.[k] === v);
   };
   const shown = items.filter((p) => passes(p));
+  // Filtering by a colour shows every card in that colour (until the filter is cleared).
+  filterColour = filt.colour || "";
   const groups = [
     ...fields.map((f) => ({ id: f.key, label: f.label, options: [...new Set(items.map((p) => p.details?.[f.key]).filter(Boolean))].map((v) => [v, v]), value: filt.specs[f.key] || "" })),
     { id: "price", label: "Price", options: PRICES.filter(([, , lo, hi]) => items.some((p) => p.price_inr >= lo && p.price_inr <= hi)).map(([v, l]) => [v, l]), value: filt.price },
@@ -666,7 +691,8 @@ function pageProduct(slug) {
   const cat = categoryOf(p);
   const printed = isPrinted(p);
   const colors = p.colors || [];
-  let color = colors[0] || null;
+  // Open in the colour its card showed, so the page matches what was clicked.
+  let color = colors.find((c) => c.name === (filterColour || cardColour.get(p.id))) || colors.find((c) => c.name === cardColour.get(p.id)) || colors[0] || null;
   // Printed tees with real photos show those (back, then front) instead of the drawn tee.
   const teePhotos = printed && p.gallery?.length ? p.gallery.map((src, i) => ({ src, label: ["Back", "Front"][i] || `Photo ${i + 1}` })) : null;
   const fixedSlides = teePhotos || (printed ? [{ side: "back", label: "Back" }, { side: "front", label: "Front" }] : []);
@@ -712,7 +738,7 @@ function pageProduct(slug) {
       <p class="price big">${money(p.price_inr)}${off ? ` <s>${money(p.compare_at_inr)}</s> <em>${off}% off</em>` : ""}</p>
       <p class="muted small tax">Inclusive of all taxes</p>
       ${live && colors.length > 1 ? `<span class="label">Colour: <b id="color-name">${esc(color.name)}</b></span>
-      <div class="swatches">${colors.map((c, i) => `<button class="swatch ${i ? "" : "on"}" data-color="${i}" style="--c:${esc(c.hex)}" title="${esc(c.name)}" aria-label="${esc(c.name)}" aria-pressed="${!i}"></button>`).join("")}</div>` : ""}
+      <div class="swatches">${colors.map((c, i) => `<button class="swatch ${c === color ? "on" : ""}" data-color="${i}" style="--c:${esc(c.hex)}" title="${esc(c.name)}" aria-label="${esc(c.name)}" aria-pressed="${c === color}"></button>`).join("")}</div>` : ""}
       ${live && !single ? `<div class="size-head"><span class="label">Select size</span>${printed ? '<button type="button" class="size-guide" id="size-guide">Size guide</button>' : ""}</div>
       <div class="sizes">${p.sizes.map((s, i) => `<button class="size ${i === Math.min(1, p.sizes.length - 1) ? "on" : ""}" data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}
       <div class="row buy-row">${live ? '<button class="btn primary" id="add">Add to bag</button>' : '<p class="notice">Coming soon</p>'}<button class="btn wish-btn ${isWished(p.id) ? "on" : ""}" data-wish="${esc(p.id)}" aria-pressed="${isWished(p.id)}">${HEART}<span>Wishlist</span></button></div>
@@ -1399,10 +1425,50 @@ function notFound() {
   app.innerHTML = `<section class="section first empty"><h2>We couldn't find that page</h2><a class="btn primary" href="#/">Back home</a></section>`;
 }
 
+/* ---------- privacy-friendly visit counting ----------
+   A random browser id (no name, email, account or IP address) lets the owner count visitors.
+   Browsers that ask not to be tracked, and staff accounts, are never counted. */
+function visitIds() {
+  let visitor = localStorage.getItem("ah_visitor");
+  if (!visitor) { visitor = crypto.randomUUID(); localStorage.setItem("ah_visitor", visitor); }
+  let session = null;
+  try { session = JSON.parse(sessionStorage.getItem("ah_session") || "null"); } catch { /* start a new one */ }
+  const now = Date.now();
+  if (!session || now - session.at > 30 * 60000) session = { id: crypto.randomUUID(), source: visitSource() };
+  session.at = now;
+  sessionStorage.setItem("ah_session", JSON.stringify(session));
+  return { visitor, session: session.id, source: session.source };
+}
+function visitSource() {
+  const tag = new URLSearchParams(location.search).get("utm_source");
+  if (tag) return tag.toLowerCase();
+  try {
+    const host = new URL(document.referrer).hostname.replace(/^www\./, "");
+    if (host && host !== location.hostname.replace(/^www\./, "")) return host;
+  } catch { /* no referrer */ }
+  return "direct";
+}
+let lastCounted = "";
+function countVisit(page, arg) {
+  if (navigator.doNotTrack === "1" || navigator.globalPrivacyControl) return;
+  const access = store.profile?.access;
+  if (access && (access.owner || access.orders || access.products || access.settings)) return;
+  const path = ["p", "c"].includes(page) && arg ? `#/${page}/${decodeURIComponent(arg).toLowerCase()}` : `#/${page}`;
+  if (path === lastCounted) return;
+  lastCounted = path;
+  let ids;
+  try { ids = visitIds(); } catch { return; }
+  const touch = navigator.maxTouchPoints > 0;
+  const device = innerWidth < 768 ? "mobile" : touch && innerWidth < 1100 ? "tablet" : "desktop";
+  api.logVisit?.({ ...ids, path, device, signedIn: Boolean(store.profile) })?.catch(() => {});
+}
+
 /* ---------- router ---------- */
 async function route() {
   const [, page = "", arg = "", arg2 = ""] = (location.hash || "#/").split("/");
   if (page === "sarees" || page === "tees") return location.replace(`#/c/${page === "sarees" ? "saree" : "tee"}${arg ? `/${arg}` : ""}`);
+  countVisit(page, arg);
+  if (page !== "p") filterColour = "";
   await pageSwap(app, async () => {
     window.scrollTo({ top: 0, behavior: "instant" });
     try {

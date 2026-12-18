@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { esc, money, when, toast, openModal, pickReason, tee, colorTag, STATUS, PAYMENT, paidLater, DEFAULT_SIZE_CHART, productArt, sizeText } from "./ui.js";
 import { OWNER_REASONS } from "./reasons.js";
 import { drawAnalytics, drawMargin } from "./analytics.js";
+import { drawVisitors } from "./visitors.js";
 import { drawProducts } from "./products-manager.js";
 import { drawCategories } from "./categories-manager.js";
 import { drawPages } from "./pages.js";
@@ -483,6 +484,7 @@ export const consoleTabs = (access) => [
   ["reviews", "Reviews", access.products, "star"],
   ["coupons", "Coupons", access.products, "tag"],
   ["reports", "Analytics", access.owner, "chart"],
+  ["visitors", "Visits & customers", access.owner, "eye"],
   ["margin", "Margin", access.owner, "calc"],
   ["members", "Members", access.owner, "crown"],
   ["settings", "Store info", access.settings, "settings"],
@@ -510,6 +512,7 @@ export async function renderOwner(app, tab, ctx) {
   else if (active === "reviews") await drawReviews(body, ctx);
   else if (active === "coupons") await drawCoupons(body);
   else if (active === "reports") await drawAnalytics(body, ctx);
+  else if (active === "visitors") await drawVisitors(body, ctx);
   else if (active === "margin") await drawMargin(body, ctx);
   else if (active === "members") await drawMembers(body, ctx);
   else drawOrders(body, orders, ctx);
