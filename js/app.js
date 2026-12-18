@@ -805,7 +805,7 @@ function pageProduct(slug) {
   </section>
   <section class="section reviews" id="reviews-section">
     <div class="head"><span class="kicker">From verified buyers</span><h2>Reviews</h2></div>
-    ${reviews.length ? `<div class="review-list">${reviews.slice(0, 20).map((r) => `<article class="panel review">${starRow(r.rating)}${r.comment ? `<p>${esc(r.comment)}</p>` : ""}<p class="muted small">${esc(r.reviewer_name)} · Verified buyer · ${new Date(r.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</p></article>`).join("")}</div>`
+    ${reviews.length ? `<div class="review-list">${reviews.slice(0, 20).map((r) => `<article class="panel review">${starRow(r.rating)}${r.comment ? `<p>${esc(r.comment)}</p>` : ""}<p class="muted small">${esc(r.reviewer_name)} · Verified buyer${r.rewarded ? " · Got a thank-you coupon for reviewing" : ""} · ${new Date(r.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</p></article>`).join("")}</div>`
     : '<p class="muted">No reviews yet. Customers can leave a review from their orders page after delivery.</p>'}
   </section>
   ${related(p)}`;
@@ -1089,7 +1089,7 @@ async function pageCheckout() {
   if (!lines.length) return pageBag();
   if (!store.profile) return needSignIn("Sign in to finish your order. Your bag is saved.");
   const openedAt = location.hash;
-  const [pastOrders, membership, saved] = await Promise.all([api.myOrders(store.profile.id).catch(() => []), api.membership().catch(() => null), api.myAddresses().catch(() => [])]);
+  const [pastOrders, membership, saved, myCoupons] = await Promise.all([api.myOrders(store.profile.id).catch(() => []), api.membership().catch(() => null), api.myAddresses().catch(() => []), api.myCoupons().catch(() => [])]);
   const home = saved.find((a) => a.is_default) || saved[0];
   const previous = home
     ? { customer_name: home.full_name, phone: home.phone, address_line: [home.address_line, home.landmark && `near ${home.landmark}`].filter(Boolean).join(", "), city: home.city, state: home.state, pincode: home.pincode }
@@ -1118,6 +1118,7 @@ async function pageCheckout() {
         <label class="field"><span>Coupon code (optional)</span><input id="coupon-code" maxlength="20" autocomplete="off" autocapitalize="characters"></label>
         <button type="button" class="btn" id="coupon-apply">Apply</button>
       </div>
+      ${myCoupons.length ? `<p class="small my-coupon">You have a thank-you coupon: <b class="mono">${esc(myCoupons[0].code)}</b>, ${esc(rewardWords(myCoupons[0]))}${myCoupons[0].expires_at ? `, until ${esc(shortDate(myCoupons[0].expires_at))}` : ""}. <button type="button" class="linkish" id="use-my-coupon">Apply it</button></p>` : ""}
       <p class="small" id="coupon-msg" hidden></p>
       <fieldset class="pay-opts" id="pay-opts">${optionsHtml()}</fieldset>
       <p class="error" id="form-error" hidden></p>
@@ -1168,6 +1169,11 @@ async function pageCheckout() {
     couponMessage.className = `small ${bad ? "error" : "coupon-good"}`;
     showSum();
   };
+  document.getElementById("use-my-coupon")?.addEventListener("click", () => {
+    if (coupon) setCoupon(null);
+    couponInput.value = myCoupons[0].code;
+    couponButton.click();
+  });
   couponButton.addEventListener("click", async () => {
     if (coupon) {
       couponInput.value = "";
@@ -1321,13 +1327,33 @@ function timeline(status) {
   return `<ol class="track">${["Placed", "Accepted", "Preparing", "Dispatched", "Delivered"].map((label, i) => `<li class="${i <= step ? "done" : ""}">${label}</li>`).join("")}</ol>`;
 }
 
+/* ---------- thank-you coupon for reviews ---------- */
+const rewardWords = (r) => (r.kind === "percent" ? `${r.value}% off${r.max_inr || r.max_discount_inr ? ` (up to ${money(r.max_inr || r.max_discount_inr)})` : ""}` : `${money(r.value)} off`);
+const reviewReward = () => (store.settings.review_reward_on
+  ? { kind: store.settings.review_reward_kind, value: store.settings.review_reward_value, max_inr: store.settings.review_reward_kind === "percent" ? store.settings.review_reward_max_inr : null }
+  : null);
+const shortDate = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+
+function showReward(reward) {
+  openModal(`<h2>Thank you for your review!</h2>
+    <p class="muted">Here's ${esc(rewardWords(reward))} your next order, just for you.</p>
+    <div class="reward-code"><span class="mono">${esc(reward.code)}</span><button type="button" class="btn small" id="copy-code">Copy</button></div>
+    <p class="muted small">Use it at checkout by ${esc(shortDate(reward.expires_at))}. It works once, on your account only. You'll also find it at checkout, ready to apply.</p>
+    <a class="btn primary wide" href="#/shop" id="reward-shop">Shop now</a>`, (modal, close) => {
+    modal.querySelector("#copy-code").addEventListener("click", async (event) => {
+      try { await navigator.clipboard.writeText(reward.code); event.target.textContent = "Copied"; } catch { /* the code is on screen to copy by hand */ }
+    });
+    modal.querySelector("#reward-shop").addEventListener("click", () => close());
+  });
+}
+
 function reviewForm(productId, name, existing) {
   let rating = existing?.rating || 0;
   openModal(`<h2>Rate ${esc(name)}</h2>
     <form id="review-form" class="form">
       <div class="star-pick" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${n} star${n === 1 ? "" : "s"}">★</button>`).join("")}</div>
       <label class="field"><span>Your review (optional)</span><textarea name="comment" rows="3" maxlength="500">${esc(existing?.comment || "")}</textarea></label>
-      <p class="muted small">Shown publicly with your first name.</p>
+      <p class="muted small">Shown publicly with your first name.${!existing && reviewReward() ? ` Your first review gets you ${esc(rewardWords(reviewReward()))} your next order, whatever rating you give. Reviews that earned a coupon are marked as such.` : ""}</p>
       <p class="error" id="review-error" hidden></p>
       <button class="btn primary wide" id="review-send">Post review</button>
     </form>`, (modal, close) => {
@@ -1343,11 +1369,12 @@ function reviewForm(productId, name, existing) {
       if (!rating) { box.textContent = "Please choose a star rating."; box.hidden = false; return; }
       send.disabled = true;
       try {
-        await api.submitReview(productId, rating, event.target.elements.comment.value.trim());
+        const result = await api.submitReview(productId, rating, event.target.elements.comment.value.trim());
         store.reviews = await api.reviews();
         close();
-        toast("Thanks for your review");
         pageOrders();
+        if (result?.reward) showReward(result.reward);
+        else toast("Thanks for your review");
       } catch (error) {
         box.textContent = error.message;
         box.hidden = false;
@@ -1376,7 +1403,7 @@ async function pageOrders() {
       <header class="row-between"><div><span class="mono">${esc(o.order_no)}</span><p class="muted small">${when(o.created_at)}</p></div><span class="status ${o.status}">${STATUS[o.status].label}</span></header>
       ${timeline(o.status)}
       ${o.order_items.map((i) => `<p class="row-between"><span>${esc(i.name)}${i.color_name ? ` · ${esc(i.color_name)}` : ""} · ${esc(i.size === FREE_SIZE ? "Free size" : i.size)} × ${i.quantity}</span><span>${money(i.unit_price_inr * i.quantity)}</span></p>
-        ${o.status === "delivered" && i.product_id ? `<button class="btn small" data-review="${esc(i.product_id)}" data-name="${esc(i.name)}">${mine.has(i.product_id) ? `Edit your review (${mine.get(i.product_id).rating}★)` : "Write a review"}</button>` : ""}`).join("")}
+        ${o.status === "delivered" && i.product_id ? `<button class="btn small" data-review="${esc(i.product_id)}" data-name="${esc(i.name)}">${mine.has(i.product_id) ? `Edit your review (${mine.get(i.product_id).rating}★)` : `Write a review${!myReviews.length && reviewReward() ? ` · get ${esc(rewardWords(reviewReward()))}` : ""}`}</button>` : ""}`).join("")}
       ${o.coupon_code ? `<p class="row-between small"><span>Coupon ${esc(o.coupon_code)}</span><span>-${money(o.coupon_discount_inr)}</span></p>` : ""}
       ${o.member_tier ? `<p class="row-between small"><span>${esc(o.member_tier)} member discount</span><span>-${money(o.member_discount_inr)}</span></p>` : ""}
       ${o.cod_fee_inr ? `<p class="row-between small"><span>Cash on delivery fee</span><span>${money(o.cod_fee_inr)}</span></p>` : ""}

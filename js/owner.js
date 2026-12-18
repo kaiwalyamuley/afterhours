@@ -412,7 +412,7 @@ async function drawReviews(body, ctx) {
   const reviews = await api.staffReviews();
   const nameOf = (id) => ctx.store.products.find((p) => p.id === id)?.name || "Deleted product";
   body.innerHTML = `<div class="orders">${reviews.map((r) => `<article class="panel order">
-    <header class="row-between"><div><strong>${esc(nameOf(r.product_id))}</strong><p class="muted small">${esc(r.reviewer_name)} · ${when(r.created_at)}</p></div>
+    <header class="row-between"><div><strong>${esc(nameOf(r.product_id))}</strong><p class="muted small">${esc(r.reviewer_name)} · ${when(r.created_at)}${r.rewarded ? " · Thank-you coupon given" : ""}</p></div>
     <span class="status ${r.status === "published" ? "delivered" : "rejected"}">${r.status === "published" ? "Published" : "Hidden"}</span></header>
     <p class="review-stars">${"★".repeat(r.rating)}<span>${"★".repeat(5 - r.rating)}</span></p>
     ${r.comment ? `<p class="message-text">${esc(r.comment)}</p>` : ""}
@@ -429,11 +429,30 @@ async function drawReviews(body, ctx) {
   }));
 }
 
-async function drawCoupons(body) {
-  const coupons = await api.coupons();
+async function drawCoupons(body, ctx) {
+  const all = await api.coupons();
+  const coupons = all.filter((c) => !c.owner_user);
+  const thanks = all.filter((c) => c.note === "review thank-you");
+  const s = ctx.store.settings;
   const describe = (c) => `${c.kind === "percent" ? `${c.value}% off` : `${money(c.value)} off`}${c.max_discount_inr ? `, up to ${money(c.max_discount_inr)}` : ""}${c.min_order_inr ? `, orders over ${money(c.min_order_inr)}` : ""}`;
   const isExpired = (c) => c.expires_at && new Date(c.expires_at) < new Date();
-  body.innerHTML = `<div class="team">
+  body.innerHTML = `<form id="reward-form" class="panel form reward-settings">
+      <h3>Thank-you coupon for reviews</h3>
+      <p class="muted small">After a customer's first review, whatever the rating, they get a personal coupon that only works on their account, once. Reviews that earned one are marked publicly, as Indian advertising rules expect.</p>
+      <label class="check"><input type="checkbox" name="on" ${s.review_reward_on ? "checked" : ""}> <span>Give a thank-you coupon for a first review</span></label>
+      <div class="cols">
+        <label class="field"><span>Type</span><select name="kind"><option value="percent" ${s.review_reward_kind === "percent" ? "selected" : ""}>Percent off</option><option value="flat" ${s.review_reward_kind === "flat" ? "selected" : ""}>Rupees off</option></select></label>
+        <label class="field"><span>Amount</span><input name="value" type="number" min="1" max="2000" step="1" required value="${esc(s.review_reward_value ?? 10)}"></label>
+      </div>
+      <div class="cols">
+        <label class="field"><span>Maximum discount for percent (₹)</span><input name="max" type="number" min="1" step="1" value="${esc(s.review_reward_max_inr ?? "")}"></label>
+        <label class="field"><span>Valid for (days)</span><input name="days" type="number" min="7" max="365" step="1" required value="${esc(s.review_reward_days ?? 60)}"></label>
+      </div>
+      <p class="small">Given so far: ${thanks.length} · Used: ${thanks.filter((c) => c.used_count > 0).length}</p>
+      <p class="error" id="reward-error" hidden></p>
+      <button class="btn primary">Save</button>
+    </form>
+    <div class="team">
     <form id="add-coupon" class="panel form">
       <h3>Create a coupon</h3>
       <p class="muted small">Each customer can use a coupon once. Cancelled or declined orders give the use back.</p>
@@ -460,6 +479,22 @@ async function drawCoupons(body) {
       <div class="row"><button class="btn small" data-coupon="${esc(c.id)}" data-active="${c.active ? "" : "1"}">${c.active ? "Turn off" : "Turn on"}</button></div>
     </article>`).join("") || '<p class="muted">No coupons yet.</p>'}</div>
   </div>`;
+  body.querySelector("#reward-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const f = event.target.elements;
+    const box = body.querySelector("#reward-error");
+    box.hidden = true;
+    const values = { review_reward_on: f.on.checked, review_reward_kind: f.kind.value, review_reward_value: Number(f.value.value), review_reward_max_inr: f.max.value ? Number(f.max.value) : null, review_reward_days: Number(f.days.value) };
+    if (values.review_reward_kind === "percent" && values.review_reward_value > 50) { box.textContent = "A thank-you percent can be at most 50%."; box.hidden = false; return; }
+    try {
+      await api.saveSettings(values);
+      Object.assign(ctx.store.settings, values);
+      toast("Thank-you coupon saved");
+    } catch (error) {
+      box.textContent = error.message;
+      box.hidden = false;
+    }
+  });
   body.querySelector("#add-coupon").addEventListener("submit", async (event) => {
     event.preventDefault();
     const d = Object.fromEntries(new FormData(event.target));
@@ -478,7 +513,7 @@ async function drawCoupons(body) {
         expires_at: d.expires ? new Date(`${d.expires}T23:59:59+05:30`).toISOString() : null,
       });
       toast("Coupon created");
-      await drawCoupons(body);
+      await drawCoupons(body, ctx);
     } catch (error) {
       fail(/duplicate|unique/i.test(error.message) ? "That coupon code already exists." : error.message);
     }
@@ -486,7 +521,7 @@ async function drawCoupons(body) {
   body.querySelectorAll("[data-coupon]").forEach((button) => button.addEventListener("click", async () => {
     try {
       await api.updateCoupon(button.dataset.coupon, { active: Boolean(button.dataset.active) });
-      await drawCoupons(body);
+      await drawCoupons(body, ctx);
     } catch (error) {
       toast(error.message, "bad");
     }
@@ -528,7 +563,7 @@ export async function renderOwner(app, tab, ctx) {
   else if (active === "team") await drawTeam(body, ctx);
   else if (active === "help") await drawHelpDesk(body, ctx);
   else if (active === "reviews") await drawReviews(body, ctx);
-  else if (active === "coupons") await drawCoupons(body);
+  else if (active === "coupons") await drawCoupons(body, ctx);
   else if (active === "reports") await drawAnalytics(body, ctx);
   else if (active === "visitors") await drawVisitors(body, ctx);
   else if (active === "margin") await drawMargin(body, ctx);

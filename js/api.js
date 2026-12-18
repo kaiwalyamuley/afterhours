@@ -112,16 +112,19 @@ async function liveApi() {
       return unwrap(await db.from("orders").select(orderSelect).order("created_at", { ascending: false }).limit(5000));
     },
     async reviews() {
-      return unwrap(await db.from("product_reviews").select("id,product_id,rating,comment,reviewer_name,created_at").eq("status", "published").order("created_at", { ascending: false }).limit(1000));
+      return unwrap(await db.from("product_reviews").select("id,product_id,rating,comment,reviewer_name,rewarded,created_at").eq("status", "published").order("created_at", { ascending: false }).limit(1000));
     },
     async staffReviews() {
-      return unwrap(await db.from("product_reviews").select("id,product_id,rating,comment,reviewer_name,status,created_at").order("created_at", { ascending: false }).limit(300));
+      return unwrap(await db.from("product_reviews").select("id,product_id,rating,comment,reviewer_name,status,rewarded,created_at").order("created_at", { ascending: false }).limit(300));
     },
     async setReviewStatus(id, status) {
       unwrap(await db.from("product_reviews").update({ status }).eq("id", id));
     },
     async submitReview(productId, rating, comment) {
-      unwrap(await db.rpc("submit_review", { p_product_id: productId, p_rating: rating, p_comment: comment }));
+      return unwrap(await db.rpc("submit_review", { p_product_id: productId, p_rating: rating, p_comment: comment }));
+    },
+    async myCoupons() {
+      return unwrap(await db.rpc("my_coupons"));
     },
     async myReviews() {
       return unwrap(await db.rpc("my_reviews"));

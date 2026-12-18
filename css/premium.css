@@ -449,3 +449,9 @@ body:has(.bag-nudge) .wa-fab { bottom: calc(92px + env(safe-area-inset-bottom));
 body:has(.bag-nudge) #toasts { bottom: 100px; }
 body:has(.buy-bar.show) .bag-nudge { display: none; }
 @media (max-width: 600px) { .bn-x { width: 26px; } .bn-go { padding: 9px 12px; } }
+
+/* Thank-you coupon */
+.reward-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 2px dashed var(--gold, #b8862f); border-radius: 14px; }
+.reward-code .mono { font-size: 22px; letter-spacing: .08em; font-weight: 600; }
+.my-coupon { padding: 10px 12px; border-radius: 10px; background: var(--gold-soft, rgba(184, 134, 47, .14)); }
+.reward-settings { margin-bottom: 18px; }
