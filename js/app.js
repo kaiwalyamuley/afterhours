@@ -5,6 +5,7 @@ import { mountSide, drawSide, sideToggle } from "./side.js";
 import { homeLayout, DEFAULT_LOOKBOOK } from "./home-layout.js";
 import { charactersSection, bindCharacters } from "./characters.js";
 import { CUSTOMER_REASONS, SUPPORT_TOPICS } from "./reasons.js";
+import { applyFestive, festiveHome, isFestive, pageGames } from "./festive.js";
 
 const app = document.getElementById("app");
 const store = { profile: null, products: [], categories: [], settings: { shipping_inr: 79, free_shipping_over: 1499 }, activeOrders: 0, reviews: [], tiers: [] };
@@ -160,7 +161,7 @@ function drawNav() {
   const query = location.hash.startsWith("#/search/") ? decodeURIComponent(location.hash.slice(9)) : "";
   document.getElementById("nav").innerHTML = `<nav class="nav">
     <div class="nav-left">${sideToggle()}<a class="brand" href="#/" aria-label="Wear.AfterHours home">${wordmark()}</a></div>
-    <div class="nav-cats" aria-label="Categories">${liveCategories().slice(0, 5).map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Shop all</a></div>
+    <div class="nav-cats" aria-label="Categories">${liveCategories().slice(0, 5).map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Shop all</a>${isFestive() ? '<a class="nav-games" href="#/games">Win prizes</a>' : ""}</div>
     <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search tees and hoodies" aria-label="Search products" value="${esc(query)}"></form>
     <div class="links">
       <a class="icon-link search-link" href="#/search/" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg></a>
@@ -579,8 +580,10 @@ async function pageHome() {
     pricing,
     how: howItWorks,
   };
-  app.innerHTML = `${layout.banner.on && layout.banner.text ? `<p class="announce">${esc(layout.banner.text)}</p>` : ""}${hero(layout)}<div id="strip"></div>
+  app.innerHTML = `${layout.banner.on && layout.banner.text ? `<p class="announce">${esc(layout.banner.text)}</p>` : ""}${festiveHome(visible())}${hero(layout)}<div id="strip"></div>
     ${layout.sections.filter((s) => s.on).map((s) => parts[s.id]?.() || "").join("")}`;
+  const festivePicks = app.querySelector("[data-festive-picks]");
+  if (festivePicks) festivePicks.innerHTML = grid(visible().filter((p) => p.collection === "Holiday Hours").slice(0, 4));
   bindBanners();
   if (app.querySelector(".family")) bindCharacters(app, shoppable, layout.characters, calm);
   const lookbookStrip = app.querySelector(".lookbook");
@@ -1118,7 +1121,7 @@ async function pageCheckout() {
         <label class="field"><span>Coupon code (optional)</span><input id="coupon-code" maxlength="20" autocomplete="off" autocapitalize="characters"></label>
         <button type="button" class="btn" id="coupon-apply">Apply</button>
       </div>
-      ${myCoupons.length ? `<p class="small my-coupon">You have a thank-you coupon: <b class="mono">${esc(myCoupons[0].code)}</b>, ${esc(rewardWords(myCoupons[0]))}${myCoupons[0].expires_at ? `, until ${esc(shortDate(myCoupons[0].expires_at))}` : ""}. <button type="button" class="linkish" id="use-my-coupon">Apply it</button></p>` : ""}
+      ${myCoupons.length ? `<div class="small my-coupon"><p>Your coupons:</p>${myCoupons.slice(0, 6).map((c, i) => `<p><b class="mono">${esc(c.code)}</b> · ${esc(rewardWords(c))}${c.expires_at ? `, until ${esc(shortDate(c.expires_at))}` : ""} <button type="button" class="linkish" data-my-coupon="${i}">Apply</button></p>`).join("")}</div>` : ""}
       <p class="small" id="coupon-msg" hidden></p>
       <fieldset class="pay-opts" id="pay-opts">${optionsHtml()}</fieldset>
       <p class="error" id="form-error" hidden></p>
@@ -1169,11 +1172,11 @@ async function pageCheckout() {
     couponMessage.className = `small ${bad ? "error" : "coupon-good"}`;
     showSum();
   };
-  document.getElementById("use-my-coupon")?.addEventListener("click", () => {
+  document.querySelectorAll("[data-my-coupon]").forEach((b) => b.addEventListener("click", () => {
     if (coupon) setCoupon(null);
-    couponInput.value = myCoupons[0].code;
+    couponInput.value = myCoupons[Number(b.dataset.myCoupon)].code;
     couponButton.click();
-  });
+  }));
   couponButton.addEventListener("click", async () => {
     if (coupon) {
       couponInput.value = "";
@@ -1328,7 +1331,7 @@ function timeline(status) {
 }
 
 /* ---------- thank-you coupon for reviews ---------- */
-const rewardWords = (r) => (r.kind === "percent" ? `${r.value}% off${r.max_inr || r.max_discount_inr ? ` (up to ${money(r.max_inr || r.max_discount_inr)})` : ""}` : `${money(r.value)} off`);
+const rewardWords = (r) => `${r.kind === "percent" ? `${r.value}% off${r.max_inr || r.max_discount_inr ? ` (up to ${money(r.max_inr || r.max_discount_inr)})` : ""}` : `${money(r.value)} off`}${r.min_inr || r.min_order_inr ? ` orders over ${money(r.min_inr || r.min_order_inr)}` : ""}`;
 const reviewReward = () => (store.settings.review_reward_on
   ? { kind: store.settings.review_reward_kind, value: store.settings.review_reward_value, max_inr: store.settings.review_reward_kind === "percent" ? store.settings.review_reward_max_inr : null }
   : null);
@@ -1587,6 +1590,7 @@ async function route() {
   const [, page = "", arg = "", arg2 = ""] = (location.hash || "#/").split("/");
   if (page === "sarees" || page === "tees") return location.replace(`#/c/${page === "sarees" ? "saree" : "tee"}${arg ? `/${arg}` : ""}`);
   countVisit(page, arg);
+  applyFestive();
   drawWhatsApp(page, arg);
   if (!sessionStorage.getItem("ah_welcomed") && bag.length) {
     sessionStorage.setItem("ah_welcomed", "1");
@@ -1613,6 +1617,7 @@ async function route() {
       else if (page === "help") await pageHelp();
       else if (page === "membership") await pageMembership();
       else if (page === "pay") await pagePay(arg);
+      else if (page === "games") await pageGames({ app, api, store, signIn: signInModal, rewardWords, openModal });
       else notFound();
     } catch (error) {
       app.innerHTML = `<section class="section first empty"><h2>Something went wrong.</h2><p class="muted">${esc(error.message)}</p></section>`;

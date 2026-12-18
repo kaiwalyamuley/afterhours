@@ -11,7 +11,7 @@ const dayKey = (date) => new Date(date).toLocaleDateString("en-CA", { timeZone: 
 const PAGE_NAMES = {
   "#/": "Home", "#/p": "Product pages", "#/c": "Category pages", "#/shop": "Shop", "#/search": "Search", "#/bag": "Bag",
   "#/checkout": "Checkout", "#/orders": "My orders", "#/account": "Account", "#/wishlist": "Wishlist", "#/deals": "Deals",
-  "#/help": "Help", "#/membership": "Membership", "#/other": "Other",
+  "#/help": "Help", "#/membership": "Membership", "#/games": "Holiday games", "#/other": "Other",
 };
 const SOURCE_NAMES = { direct: "Direct or app", "instagram.com": "Instagram", "l.instagram.com": "Instagram", ig: "Instagram",
   "google.com": "Google", "google.co.in": "Google", "facebook.com": "Facebook", "m.facebook.com": "Facebook", "l.facebook.com": "Facebook",

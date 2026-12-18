@@ -123,6 +123,12 @@ async function liveApi() {
     async submitReview(productId, rating, comment) {
       return unwrap(await db.rpc("submit_review", { p_product_id: productId, p_rating: rating, p_comment: comment }));
     },
+    async playGame(game) {
+      return unwrap(await db.rpc("play_christmas_game", { p_game: game }));
+    },
+    async myGamesToday() {
+      return unwrap(await db.rpc("my_games_today"));
+    },
     async myCoupons() {
       return unwrap(await db.rpc("my_coupons"));
     },
