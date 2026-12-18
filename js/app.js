@@ -2,7 +2,7 @@ import { api, DEMO } from "./api.js";
 import { esc, money, when, toast, openModal, pickReason, tee, colorTag, STATUS, PAYMENT, paidLater, GOOGLE_ICON, DEFAULT_SIZE_CHART, productArt, sareeArt, sizeText, FREE_SIZE, wordmark, setCategories, categoryOf, categoryPath, isPrinted, specsOf, oneSize, photoOf } from "./ui.js";
 import { calm, pageSwap, reveal, bindTilt, flyToBag, autoScroll, markLogin, consumeLogin, playLogin, playOrderPlaced } from "./motion.js";
 import { mountSide, drawSide, sideToggle } from "./side.js";
-import { homeLayout, DEFAULT_LOOKBOOK } from "./home-layout.js";
+import { homeLayout, DEFAULT_LOOKBOOK, SHIPPING_TILE } from "./home-layout.js";
 import { charactersSection, bindCharacters } from "./characters.js";
 import { CUSTOMER_REASONS, SUPPORT_TOPICS } from "./reasons.js";
 import { applyFestive, festiveHome, isFestive, pageGames } from "./festive.js";
@@ -237,16 +237,14 @@ const paymentTrust = () => {
   return ["Pay when it arrives", "Cash on delivery. No card or UPI needed to order."];
 };
 
-const trustItems = () => [
-  paymentTrust(),
-  ["Checked by hand", "Every piece is checked for colour, finish and fit before it ships."],
-  ["Tees printed for you", "Custom tees go to print after your order is accepted."],
-  ["Cancel before we accept", "Cancel an unpaid order yourself, or contact us about a paid one."],
-  ["Follow every step", "See it move from accepted to printing to delivered."],
-  ["Safe Google sign-in", "We never see or store your Google password."],
-];
+/** The owner's "Why shop with us" boxes; the payment box keeps following the payment settings until it is rewritten. */
+const trustItems = (layout) => layout.trust.filter((i) => i.on !== false && (i.auto || i.title))
+  .map((i) => (i.auto === "payment" ? paymentTrust() : [i.title, i.text]));
 
-const trustStrip = () => `<section class="trust" aria-label="Why shop with Wear.AfterHours">${trustItems().map(([title, text]) => `<div><strong>${title}</strong><span class="muted">${text}</span></div>`).join("")}</section>`;
+const trustStrip = (layout) => {
+  const items = trustItems(layout);
+  return items.length ? `<section class="trust" aria-label="Why shop with Wear.AfterHours">${items.map(([title, text]) => `<div><strong>${esc(title)}</strong>${text ? `<span class="muted">${esc(text)}</span>` : ""}</div>`).join("")}</section>` : "";
+};
 
 /* ---------- catalogue pieces ---------- */
 const visible = () => store.products.filter((p) => p.status !== "hidden");
@@ -339,14 +337,16 @@ function priceRow(collection) {
   return `<div class="tier"><span class="kicker">${esc(collection)}</span><strong>${money(lowest)}</strong><span class="muted">Starting price, ${countText(items.length)}</span></div>`;
 }
 
-function pricing() {
-  const collections = [...new Set(visible().map((p) => p.collection))];
+function pricing(layout) {
+  const p = layout.pricing;
+  const collections = [...new Set(visible().map((x) => x.collection))].filter((c) => !p.hidden.includes(c));
   const { shipping_inr: fee, free_shipping_over: free } = store.settings;
+  const tiles = collections.map(priceRow).join("")
+    + (p.hidden.includes(SHIPPING_TILE) ? "" : `<div class="tier hot"><span class="kicker">Shipping</span><strong>${fee ? money(fee) : "Free"}</strong><span>${fee ? `free on orders over ${money(free)}` : "on every order"}</span></div>`);
+  if (!tiles) return "";
   return `<section class="section" id="pricing">
-    <div class="head center"><span class="kicker">Pricing</span><h2>Prices at a glance</h2></div>
-    <div class="tiers">${collections.map(priceRow).join("")}
-      <div class="tier hot"><span class="kicker">Shipping</span><strong>${fee ? money(fee) : "Free"}</strong><span>${fee ? `free on orders over ${money(free)}` : "on every order"}</span></div>
-    </div>
+    <div class="head center">${p.kicker ? `<span class="kicker">${esc(p.kicker)}</span>` : ""}${p.title ? `<h2>${esc(p.title)}</h2>` : ""}</div>
+    <div class="tiers">${tiles}</div>
   </section>`;
 }
 
@@ -387,16 +387,13 @@ function lookbook(layout) {
   </section>`;
 }
 
-function howItWorks() {
-  const steps = [
-    ["Choose", "Pick a graphic, your colour and your size."],
-    ["We confirm", "We check your order and accept it, usually the same day."],
-    ["We print it", "Your tee is printed just for you, then checked and packed."],
-    ["Delivered", "Track every step from your orders page until it arrives."],
-  ];
+function howItWorks(layout) {
+  const how = layout.how;
+  const steps = how.items.filter((i) => i.on !== false && i.title);
+  if (!steps.length) return "";
   return `<section class="section">
-    <div class="head center"><span class="kicker">How it works</span><h2>Printed for you, not for a shelf</h2></div>
-    <ol class="steps">${steps.map(([t, d], i) => `<li><span class="step-no">${i + 1}</span><h3>${t}</h3><p class="muted">${d}</p></li>`).join("")}</ol>
+    <div class="head center">${how.kicker ? `<span class="kicker">${esc(how.kicker)}</span>` : ""}${how.title ? `<h2>${esc(how.title)}</h2>` : ""}</div>
+    <ol class="steps">${steps.map((s, i) => `<li><span class="step-no">${i + 1}</span><h3>${esc(s.title)}</h3>${s.text ? `<p class="muted">${esc(s.text)}</p>` : ""}</li>`).join("")}</ol>
   </section>`;
 }
 
@@ -573,12 +570,12 @@ async function pageHome() {
     deals,
     featured: () => featured(layout),
     marquee: () => `<div class="marquee" aria-hidden="true"><div>${marquee}<i>✦</i>${marquee}</div></div>`,
-    trust: trustStrip,
+    trust: () => trustStrip(layout),
     member: memberStrip,
     collections: () => spotlight() + collectionRows,
     lookbook: () => lookbook(layout),
-    pricing,
-    how: howItWorks,
+    pricing: () => pricing(layout),
+    how: () => howItWorks(layout),
   };
   app.innerHTML = `${layout.banner.on && layout.banner.text ? `<p class="announce">${esc(layout.banner.text)}</p>` : ""}${festiveHome(visible())}${hero(layout)}<div id="strip"></div>
     ${layout.sections.filter((s) => s.on).map((s) => parts[s.id]?.() || "").join("")}`;

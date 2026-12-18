@@ -228,6 +228,17 @@ async function liveApi() {
     async saveCosts(costs) {
       unwrap(await db.from("business_costs").update({ costs, confirmed: true, updated_at: new Date().toISOString() }).eq("id", 1));
     },
+    async campaigns() {
+      return unwrap(await db.from("campaigns").select("*").order("starts_on", { ascending: false }));
+    },
+    async saveCampaign({ id, ...values }) {
+      const row = { ...values, updated_at: new Date().toISOString() };
+      const query = id ? db.from("campaigns").update(row).eq("id", id) : db.from("campaigns").insert(row);
+      return unwrap(await query.select().single());
+    },
+    async deleteCampaign(id) {
+      unwrap(await db.from("campaigns").delete().eq("id", id));
+    },
     async productCosts() {
       const rows = unwrap(await db.from("product_costs").select("product_id,cost_inr"));
       return new Map(rows.map((r) => [r.product_id, r.cost_inr]));

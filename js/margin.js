@@ -3,7 +3,17 @@
 export const DEFAULT_COSTS = {
   blank: 220, print: 150, packing: 20, courier: 75, returnCourier: 75,
   rtoPct: 15, feePct: 2, adCost: 0, discountPct: 5, targetPct: 35, premiumPct: 50, gstPct: 0,
+  // Hoodies cost far more to make and weigh more to ship, so they have their own numbers.
+  hoodieBlank: 520, hoodiePrint: 220, hoodiePacking: 30, hoodieCourier: 95,
 };
+
+export const HOODIE_KEYS = ["hoodieBlank", "hoodiePrint", "hoodiePacking", "hoodieCourier"];
+
+/** The cost set for one kind of product: hoodies swap in their own blank, print, packing and courier. */
+export function costsFor(costs, category) {
+  if (category !== "hoodie") return costs;
+  return { ...costs, blank: costs.hoodieBlank, print: costs.hoodiePrint, packing: costs.hoodiePacking, courier: costs.hoodieCourier, returnCourier: costs.hoodieCourier };
+}
 
 export const withDefaults = (costs) => ({ ...DEFAULT_COSTS, ...(costs || {}) });
 export const teeCost = (costs, override) => (override ?? costs.blank + costs.print + costs.packing);

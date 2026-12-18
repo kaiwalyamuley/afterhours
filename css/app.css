@@ -1169,3 +1169,34 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 /* Wear.AfterHours: the dot takes the accent colour, the trademark sign sits small and high. */
 .wordmark u.dot { text-decoration: none; color: var(--orange); }
 .wordmark sup.tm { font-size: .42em; font-weight: 500; letter-spacing: 0; margin-left: .15em; translate: 0 -.2em; vertical-align: top; line-height: 1; }
+
+/* ---------- Rows of boxes: the last row stretches, so no empty grey cells ---------- */
+.trust { display: flex; flex-wrap: wrap; }
+.trust > div { flex: 1 1 190px; }
+.tiers { display: flex; flex-wrap: wrap; }
+.tiers > .tier { flex: 1 1 230px; }
+.steps { display: flex; flex-wrap: wrap; }
+.steps > li { flex: 1 1 220px; }
+
+/* ---------- Pages: info boxes editor ---------- */
+.box-list { display: grid; gap: 8px; }
+.box-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 10px; background: var(--panel-2); }
+.box-row.off .box-fields { opacity: .45; }
+.box-fields { flex: 1; display: grid; gap: 6px; min-width: 0; }
+.box-tools { display: flex; align-items: center; gap: 2px; }
+.box-tools button { width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; font-size: 16px; cursor: pointer; color: inherit; }
+.box-tools button:hover:not(:disabled) { background: var(--panel); color: var(--orange); }
+.box-tools button:disabled { opacity: .25; cursor: default; }
+@media (max-width: 560px) { .box-row { flex-direction: column; } }
+
+/* ---------- Margin and Campaigns ---------- */
+.cost-group { margin: 14px 0 6px; font-size: 14px; letter-spacing: .02em; }
+.campaign { display: grid; gap: 14px; margin-top: 14px; }
+.campaign .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px; }
+.campaign h4 { margin: 0 0 6px; }
+.camp-state { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; font-size: 12px; background: var(--panel-2); }
+.camp-state.running { background: var(--orange-soft); color: var(--orange); }
+.rank-table tr.strong th, .rank-table tr.strong td { font-weight: 700; border-top: 1px solid var(--line); }
+.cost-line { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.cost-line input:first-child { flex: 1; }
+.cost-line input[type="number"] { width: 110px; }

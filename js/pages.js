@@ -1,7 +1,7 @@
 // Pages tab: change the home and help pages, with a live phone preview.
 import { api, DEMO } from "./api.js";
 import { esc, toast } from "./ui.js";
-import { HOME_SECTIONS, homeLayout, DEFAULT_LOOKBOOK } from "./home-layout.js";
+import { HOME_SECTIONS, homeLayout, DEFAULT_LOOKBOOK, DEFAULT_TRUST, DEFAULT_HOW, SHIPPING_TILE } from "./home-layout.js";
 import { CHARACTERS } from "./characters.js";
 import { usableFiles } from "./product-form.js";
 
@@ -18,7 +18,7 @@ export function drawPages(body, ctx) {
   let page = "home";
   let timer;
 
-  body.innerHTML = `<div class="chips"><button class="chip on" data-page="home">Home page</button><button class="chip" data-page="showcase">Banners and lookbook</button><button class="chip" data-page="gang">Family chat</button><button class="chip" data-page="help">Help page</button></div>
+  body.innerHTML = `<div class="chips"><button class="chip on" data-page="home">Home page</button><button class="chip" data-page="boxes">Info boxes</button><button class="chip" data-page="showcase">Banners and lookbook</button><button class="chip" data-page="gang">Family chat</button><button class="chip" data-page="help">Help page</button></div>
     <div class="pg-layout">
       <div id="pg-editor"></div>
       <aside class="pg-preview">
@@ -130,6 +130,93 @@ export function drawPages(body, ctx) {
     editor.querySelectorAll("[data-collection]").forEach((input) => input.addEventListener("change", () => {
       const name = input.dataset.collection;
       layout.collections = input.checked ? [...layout.collections, name] : layout.collections.filter((c) => c !== name);
+      saveHome(0);
+    }));
+  };
+
+  /** "Why shop with us", "How it works" and "Pricing": edit, hide, remove, reorder and add boxes. */
+  const drawBoxes = (editor) => {
+    const collections = [...new Set(ctx.store.products.filter((p) => p.status !== "hidden").map((p) => p.collection))];
+    const sectionOn = (id) => layout.sections.find((x) => x.id === id)?.on !== false;
+    const offNote = (id) => (sectionOn(id) ? "" : `<p class="notice-box small">This whole section is switched off in Home page, Sections.</p>`);
+    const rows = (key, list) => list.map((item, i) => `<div class="box-row ${item.on === false ? "off" : ""}">
+        <div class="box-fields">
+          <input data-box="${key}" data-i="${i}" data-f="title" maxlength="40" value="${esc(item.title)}" placeholder="Heading" aria-label="Heading">
+          <textarea data-box="${key}" data-i="${i}" data-f="text" rows="2" maxlength="140" placeholder="One short line" aria-label="Text">${esc(item.text || "")}</textarea>
+          ${item.auto === "payment" ? '<small class="muted">Follows your payment settings. Typing here replaces that with your own words.</small>' : ""}
+        </div>
+        <div class="box-tools">
+          ${toggle(`data-box-on="${key}" data-i="${i}"`, item.on !== false, `Show ${item.title || "this box"}`)}
+          <button type="button" data-box-move="${key}" data-i="${i}" data-to="${i - 1}" aria-label="Move up" ${i ? "" : "disabled"}>↑</button>
+          <button type="button" data-box-move="${key}" data-i="${i}" data-to="${i + 1}" aria-label="Move down" ${i === list.length - 1 ? "disabled" : ""}>↓</button>
+          <button type="button" data-box-del="${key}" data-i="${i}" aria-label="Remove ${esc(item.title || "this box")}">×</button>
+        </div>
+      </div>`).join("") || '<p class="muted small">No boxes. The section stays hidden until you add one.</p>';
+    const listOf = (key) => (key === "trust" ? layout.trust : layout.how.items);
+    editor.innerHTML = `<section class="panel pg-card">
+        <div class="row-between"><div><h3>Why shop with us</h3><p class="muted small">The strip of short promises. Switch a box off to hide it, × to remove it.</p></div><button type="button" class="btn small ghost" data-box-reset="trust">Reset</button></div>
+        ${offNote("trust")}
+        <div class="box-list">${rows("trust", layout.trust)}</div>
+        <button type="button" class="btn small" data-box-add="trust" ${layout.trust.length >= 8 ? "disabled" : ""}>Add a box</button>
+      </section>
+      <section class="panel pg-card">
+        <div class="row-between"><div><h3>How it works</h3><p class="muted small">The numbered steps. Numbers follow the order of the boxes that are shown.</p></div><button type="button" class="btn small ghost" data-box-reset="how">Reset</button></div>
+        ${offNote("how")}
+        <div class="cols"><label class="field"><span>Small line</span><input data-head="how" data-f="kicker" maxlength="30" value="${esc(layout.how.kicker)}"></label><label class="field"><span>Title</span><input data-head="how" data-f="title" maxlength="60" value="${esc(layout.how.title)}"></label></div>
+        <div class="box-list">${rows("how", layout.how.items)}</div>
+        <button type="button" class="btn small" data-box-add="how" ${layout.how.items.length >= 6 ? "disabled" : ""}>Add a step</button>
+      </section>
+      <section class="panel pg-card">
+        <h3>Pricing</h3>
+        <p class="muted small">Prices come from your products. Untick a tile to hide it.</p>
+        ${offNote("pricing")}
+        <div class="cols"><label class="field"><span>Small line</span><input data-head="pricing" data-f="kicker" maxlength="30" value="${esc(layout.pricing.kicker)}"></label><label class="field"><span>Title</span><input data-head="pricing" data-f="title" maxlength="60" value="${esc(layout.pricing.title)}"></label></div>
+        <div class="pick-list">${[...collections.map((c) => [c, c]), [SHIPPING_TILE, "Shipping"]].map(([v, l]) => `<label class="check"><input type="checkbox" data-tile="${esc(v)}" ${layout.pricing.hidden.includes(v) ? "" : "checked"}><span>${esc(l)}</span></label>`).join("")}</div>
+      </section>`;
+
+    const redraw = () => { drawBoxes(editor); saveHome(0); };
+    editor.querySelectorAll("[data-box]").forEach((input) => input.addEventListener("input", () => {
+      const item = listOf(input.dataset.box)[Number(input.dataset.i)];
+      item[input.dataset.f] = input.value;
+      if (item.auto) delete item.auto;
+      saveHome();
+    }));
+    editor.querySelectorAll("[data-box-on]").forEach((input) => input.addEventListener("change", () => {
+      listOf(input.dataset.boxOn)[Number(input.dataset.i)].on = input.checked;
+      input.closest(".box-row").classList.toggle("off", !input.checked);
+      saveHome(0);
+    }));
+    editor.querySelectorAll("[data-box-move]").forEach((b) => b.addEventListener("click", () => {
+      const list = listOf(b.dataset.boxMove);
+      list.splice(Number(b.dataset.to), 0, ...list.splice(Number(b.dataset.i), 1));
+      redraw();
+    }));
+    editor.querySelectorAll("[data-box-del]").forEach((b) => b.addEventListener("click", () => {
+      const list = listOf(b.dataset.boxDel);
+      const item = list[Number(b.dataset.i)];
+      if (!confirm(`Remove "${item.title || "this box"}"? To bring it back later, use Reset or add it again.`)) return;
+      list.splice(Number(b.dataset.i), 1);
+      redraw();
+    }));
+    editor.querySelectorAll("[data-box-add]").forEach((b) => b.addEventListener("click", () => {
+      listOf(b.dataset.boxAdd).push({ title: "", text: "", on: true });
+      drawBoxes(editor);
+      editor.querySelectorAll(`[data-box="${b.dataset.boxAdd}"][data-f="title"]`).forEach((x, i, all) => { if (i === all.length - 1) x.focus(); });
+    }));
+    editor.querySelectorAll("[data-box-reset]").forEach((b) => b.addEventListener("click", () => {
+      if (!confirm("Put back the original boxes? Your changes to this section are replaced.")) return;
+      if (b.dataset.boxReset === "trust") layout.trust = structuredClone(DEFAULT_TRUST);
+      else layout.how = structuredClone(DEFAULT_HOW);
+      redraw();
+    }));
+    editor.querySelectorAll("[data-head]").forEach((input) => input.addEventListener("input", () => {
+      layout[input.dataset.head][input.dataset.f] = input.value.trim();
+      saveHome();
+    }));
+    editor.querySelectorAll("[data-tile]").forEach((input) => input.addEventListener("change", () => {
+      const v = input.dataset.tile;
+      const hidden = layout.pricing.hidden.filter((x) => x !== v);
+      layout.pricing.hidden = input.checked ? hidden : [...hidden, v];
       saveHome(0);
     }));
   };
@@ -293,6 +380,7 @@ export function drawPages(body, ctx) {
   const drawEditor = () => {
     const editor = body.querySelector("#pg-editor");
     if (page === "home") drawHome(editor);
+    else if (page === "boxes") drawBoxes(editor);
     else if (page === "showcase") drawShowcase(editor);
     else if (page === "gang") drawGang(editor);
     else drawHelp(editor);

@@ -7,6 +7,7 @@ import { drawProducts } from "./products-manager.js";
 import { drawCategories } from "./categories-manager.js";
 import { drawPages } from "./pages.js";
 import { drawMembers } from "./members.js";
+import { drawCampaigns } from "./campaigns.js";
 
 export async function pendingCount() {
   const orders = await api.allOrders();
@@ -28,7 +29,16 @@ const NEXT = {
 
 let orderTab = "new";
 
-const fileLink = (href, label) => (href ? `<a class="file" href="${esc(href)}" download target="_blank" rel="noopener">${label}</a>` : "");
+const slugOf = (text) => String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+/** A print file named so the printer can't mix it up: order, design, colour, size, side. */
+const printLink = (order, item, products, side) => {
+  const href = item[`print_file_${side}`];
+  if (!href) return "";
+  const product = products.find((p) => p.id === item.product_id);
+  const ext = (href.match(/\.(png|webp|jpe?g|svg)$/i) || [, "png"])[1].toLowerCase();
+  const name = [order.order_no, product?.slug || slugOf(item.name), slugOf(item.color_name), slugOf(item.size), side].filter(Boolean).join("-");
+  return `<a class="file" href="${esc(href)}" download="${esc(`${name}.${ext}`)}" title="Transparent PNG, ready for the printer">Download ${side} print</a>`;
+};
 
 const canAccept = (order) => ["cod", "verified"].includes(order.payment_status);
 
@@ -86,7 +96,7 @@ function orderCard(order, products = []) {
       <div class="thumb">${itemArt(item, products)}</div>
       <div class="grow"><h3>${esc(item.name)}</h3><p class="mono muted">${esc(sizeText(item.size))} × ${item.quantity}</p>
         ${colorTag(item.color_name, item.color_hex, true)}
-        <div class="files">${fileLink(item.print_file_back, "Back print")}${fileLink(item.print_file_front, "Front print")}</div></div>
+        <div class="files">${printLink(order, item, products, "back")}${printLink(order, item, products, "front")}</div></div>
       <span>${money(item.unit_price_inr * item.quantity)}</span>
     </div>`).join("")}
     <div class="ship">
@@ -539,6 +549,7 @@ export const consoleTabs = (access) => [
   ["reports", "Analytics", access.owner, "chart"],
   ["visitors", "Visits & customers", access.owner, "eye"],
   ["margin", "Margin", access.owner, "calc"],
+  ["campaigns", "Campaigns", access.owner, "flag"],
   ["members", "Members", access.owner, "crown"],
   ["settings", "Store info", access.settings, "settings"],
   ["team", "Team", access.owner, "team"],
@@ -567,6 +578,7 @@ export async function renderOwner(app, tab, ctx) {
   else if (active === "reports") await drawAnalytics(body, ctx);
   else if (active === "visitors") await drawVisitors(body, ctx);
   else if (active === "margin") await drawMargin(body, ctx);
+  else if (active === "campaigns") await drawCampaigns(body, ctx);
   else if (active === "members") await drawMembers(body, ctx);
   else drawOrders(body, orders, ctx);
 }

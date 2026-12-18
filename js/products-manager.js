@@ -1,7 +1,7 @@
 // Products tab: drop designs to publish them, and a spreadsheet-style list for names and prices.
 import { api } from "./api.js";
 import { esc, money, toast, openModal, tee, productArt } from "./ui.js";
-import { withDefaults, unitEconomics, suggestPrices } from "./margin.js";
+import { withDefaults, unitEconomics, suggestPrices, costsFor } from "./margin.js";
 import { productForm, usableFiles, asItem, bindDrop, segments, slugify, GRAPHIC_TYPES, QUICK_COLORS } from "./product-form.js";
 
 const MAX_DRAFTS = 30;
@@ -143,7 +143,7 @@ export async function drawProducts(body, ctx) {
   const profitText = (product, price) => {
     if (!economics || !(price > 0)) return "";
     const override = overrides.has(product.id) ? overrides.get(product.id) : undefined;
-    const result = unitEconomics(price, economics.costs, economics.shop, override);
+    const result = unitEconomics(price, costsFor(economics.costs, product.category), economics.shop, override);
     return `<span class="${result.marginPct < economics.costs.targetPct ? "price-low" : "muted"}">${money(Math.round(result.profit))} profit</span>`;
   };
   const save = async (product, patch, message) => {
