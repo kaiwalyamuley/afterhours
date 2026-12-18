@@ -139,7 +139,10 @@ async function liveApi() {
       return unwrap(await db.rpc("update_my_profile", { p_full_name: full_name, p_phone: phone, p_alt_phone: alt_phone, p_whatsapp: whatsapp_updates }));
     },
     async myAddresses() {
-      return unwrap(await db.from("addresses").select("*").order("is_default", { ascending: false }).order("created_at"));
+      // Always only the signed-in customer's own addresses, whatever the database would let this account read.
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return [];
+      return unwrap(await db.from("addresses").select("*").eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at"));
     },
     async saveAddress(address) {
       const { id, ...row } = address;
