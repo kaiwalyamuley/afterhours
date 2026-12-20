@@ -5,7 +5,7 @@ import { mountSide, drawSide, sideToggle } from "./side.js";
 import { homeLayout, DEFAULT_LOOKBOOK, SHIPPING_TILE } from "./home-layout.js";
 import { charactersSection, bindCharacters } from "./characters.js";
 import { CUSTOMER_REASONS, SUPPORT_TOPICS } from "./reasons.js";
-import { applyFestive, bindFestive, festiveHome, isFestive, pageGames } from "./festive.js";
+import { applyFestive, bindFestive, festiveHome, festivePicks, isFestive, pageGames } from "./festive.js";
 import { currentSeason, endedCollections, onSeasonChange, today } from "./seasons.js";
 
 const app = document.getElementById("app");
@@ -170,7 +170,7 @@ function drawNav() {
   document.getElementById("nav").innerHTML = `<nav class="nav">
     <div class="nav-left">${sideToggle()}<a class="brand" href="#/" aria-label="Wear.AfterHours home">${wordmark()}</a></div>
     <div class="nav-cats" aria-label="Categories">${liveCategories().slice(0, 5).map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Shop all</a>${isFestive() ? '<a class="nav-games" href="#/games">Win prizes</a>' : ""}</div>
-    <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search tees and hoodies" aria-label="Search products" value="${esc(query)}"></form>
+    <form class="nav-search" id="nav-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg><input name="q" type="search" placeholder="Search designs" aria-label="Search products" value="${esc(query)}"></form>
     <div class="links">
       <a class="icon-link search-link" href="#/search/" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4"/></svg></a>
       <a class="icon-link" href="#/wishlist" aria-label="Wishlist">${HEART}<b class="wish-count">${wish.size || ""}</b></a>
@@ -236,11 +236,11 @@ function drawFooter() {
   const s = store.settings;
   document.getElementById("footer").innerHTML = `<div class="foot">
     <div class="foot-brand">${wordmark()}
-      <p class="muted">${esc(store.settings.home_layout?.footer_text || "Original graphic tees for night people, printed after you order. A new design drops every day.")}</p>
+      <p class="muted">${esc(store.settings.home_layout?.footer_text || "Original graphic tees for night people, printed after you order.")}</p>
       ${s.business_name || s.business_address ? `<p class="muted small">${esc([s.business_name || "Wear.AfterHours™", s.business_address].filter(Boolean).join(", "))}</p>` : ""}
       ${s.gstin ? `<p class="muted small">GSTIN: ${esc(s.gstin)}</p>` : ""}
     </div>
-    <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a><a href="tees/">All tees, one page</a><a href="hoodies/">All hoodies, one page</a></nav>
+    <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a>${["tee", "hoodie"].filter((slug) => liveCategories().some((c) => c.slug === slug)).map((slug) => `<a href="${slug === "tee" ? "tees" : "hoodies"}/">All ${slug === "tee" ? "tees" : "hoodies"}, one page</a>`).join("")}</nav>
     <nav class="foot-col" aria-label="Help"><strong>Help</strong><a href="#/orders">My orders</a><a href="returns.html">Returns &amp; Exchange</a><a href="shipping.html">Shipping Policy</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy Policy</a></nav>
     <nav class="foot-col" aria-label="Contact"><strong>Contact</strong><a href="#/help">Help and FAQ</a>
       ${storeWhatsApp() ? `<a href="${esc(waLink("Hi Wear.AfterHours! I have a question."))}" target="_blank" rel="noopener">WhatsApp +91 ${esc(storeWhatsApp())}</a>` : ""}
@@ -270,7 +270,8 @@ const trustStrip = (layout) => {
 
 /* ---------- catalogue pieces ---------- */
 const visible = () => store.products.filter((p) => p.status !== "hidden");
-const liveCategories = () => store.categories.filter((c) => c.status === "live");
+/** Categories with something to show: an empty one stays out of the menus until it has a product. */
+const liveCategories = () => store.categories.filter((c) => c.status === "live" && visible().some((p) => p.category === c.slug));
 const inCategory = (slug) => visible().filter((p) => p.category === slug);
 const offPct = (p) => (p.compare_at_inr > p.price_inr ? Math.round((1 - p.price_inr / p.compare_at_inr) * 100) : 0);
 const newestOf = (items) => [...items].sort((a, b) => b.sort - a.sort)[0];
@@ -374,11 +375,15 @@ function pricing(layout) {
 }
 
 /** The newest collection, shown big: its story, a count, and three people wearing it. */
-function spotlight() {
+function spotlightGroup() {
   const groups = {};
   visible().filter((p) => p.model_image && !endedCollections().includes(p.collection)).forEach((p) => (groups[p.collection] ||= []).push(p));
-  const [name, worn] = Object.entries(groups).filter(([, items]) => items.length >= 3)
+  return Object.entries(groups).filter(([, items]) => items.length >= 3)
     .sort((a, b) => Math.max(...b[1].map((p) => p.sort)) - Math.max(...a[1].map((p) => p.sort)))[0] || [];
+}
+
+function spotlight() {
+  const [name, worn] = spotlightGroup();
   if (!name) return "";
   const all = visible().filter((p) => p.collection === name);
   const cat = categoryOf(all[0]);
@@ -503,15 +508,16 @@ function categories() {
   </section>`;
 }
 
-/** A short sale list, not the whole shop: the owner's picks, or eight offers that change every day, hoodies included. */
+/** A short sale list, not the whole shop: the owner's picks, or a few offers that change every day, never more than half the shop. */
 function dealItems() {
   const onSale = visible().filter((p) => p.status === "live" && offPct(p) > 0);
   const picks = (store.settings.home_layout?.deals || []).map((slug) => onSale.find((p) => p.slug === slug)).filter(Boolean);
   if (picks.length) return picks;
   const day = Math.floor(Date.parse(today()) / 86400000);
   const turn = (list, n) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(day * n + i) % list.length]);
-  const hoodies = turn(onSale.filter((p) => p.category === "hoodie"), 2);
-  return [...turn(onSale.filter((p) => p.category !== "hoodie"), 8 - hoodies.length), ...hoodies].sort((a, b) => offPct(b) - offPct(a));
+  const size = Math.max(4, Math.min(8, Math.floor(onSale.length / 2)));
+  const hoodies = turn(onSale.filter((p) => p.category === "hoodie"), Math.floor(size / 4));
+  return [...turn(onSale.filter((p) => p.category !== "hoodie"), size - hoodies.length), ...hoodies].sort((a, b) => offPct(b) - offPct(a));
 }
 
 function deals() {
@@ -588,17 +594,19 @@ async function pageHome() {
   const seasonal = currentSeason()?.collection;
   const chosen = newestFirst.filter((name) => layout.collections.includes(name) && !ended.includes(name))
     .sort((a, b) => (b === seasonal) - (a === seasonal));
-  // A home row needs four tees to fill its width; smaller collections still show in the shop and the deals rail.
-  const full = (name) => visible().filter((p) => p.collection === name).length >= 4;
+  // A home row needs three tees to look full; smaller collections still show in the shop and the deals rail.
+  const full = (name) => visible().filter((p) => p.collection === name).length >= 3;
   const pool = chosen.length ? chosen : newestFirst;
   const collections = (pool.filter(full).length ? pool.filter(full) : pool).slice(0, 3);
-  const collectionRows = collections.map((name) => {
+  // The spotlight already shows its collection in full, so it is not repeated as a row when there are others.
+  const spot = collections.length > 1 && spotlightGroup()[0];
+  const collectionRows = collections.filter((name) => name !== spot).map((name) => {
     const items = visible().filter((p) => p.collection === name);
     const cat = categoryOf(items[0]);
     return `<section class="section"><div class="head"><span class="kicker">${esc(cat.name)} collection</span><h2>${esc(name)}</h2><a class="more" href="${categoryPath(cat.slug)}/${encodeURIComponent(name)}">See all</a></div><div class="row-of-4">${grid(items.slice(0, 4))}</div></section>`;
   }).join("");
   const { shipping_inr: fee, free_shipping_over: free } = store.settings;
-  const words = layout.marquee?.length ? layout.marquee : [...liveCategories().map((c) => c.name), fee ? `Free shipping over ${money(free)}` : "Free shipping", hasCod() ? "Cash on delivery" : "Easy UPI payment", "New drop every day"];
+  const words = layout.marquee?.length ? layout.marquee : [...liveCategories().map((c) => c.name), fee ? `Free shipping over ${money(free)}` : "Free shipping", hasCod() ? "Cash on delivery" : "Easy UPI payment", "Printed to order"];
   const run = words.map((w) => `<span>${esc(w)}</span>`).join("<i>✦</i>");
   const marquee = Array(4).fill(run).join("<i>✦</i>");
   const shoppable = visible().filter((p) => p.status === "live");
@@ -617,8 +625,8 @@ async function pageHome() {
   };
   app.innerHTML = `${layout.banner.on && layout.banner.text && (!layout.banner.until || today() <= layout.banner.until) ? `<p class="announce">${esc(layout.banner.text)}</p>` : ""}${festiveHome(visible())}${hero(layout)}<div id="strip"></div>
     ${layout.sections.filter((s) => s.on).map((s) => parts[s.id]?.() || "").join("")}`;
-  const festivePicks = app.querySelector("[data-festive-picks]");
-  if (festivePicks) festivePicks.innerHTML = grid(visible().filter((p) => p.collection === "Holiday Hours").slice(0, 4));
+  const picksRow = app.querySelector("[data-festive-picks]");
+  if (picksRow) picksRow.innerHTML = grid(festivePicks(visible()));
   bindFestive(app);
   bindBanners();
   if (app.querySelector(".family")) bindCharacters(app, shoppable, layout.characters, calm);
@@ -758,7 +766,7 @@ function pageSearch(query) {
   const input = document.querySelector("#nav-search input");
   if (input && !query && matchMedia("(min-width: 821px)").matches) input.focus();
   if (!matchMedia("(min-width: 821px)").matches && !query) {
-    app.querySelector(".shop-head").insertAdjacentHTML("beforeend", '<form class="nav-search inline" id="page-search" role="search"><input name="q" type="search" placeholder="Search tees and hoodies" aria-label="Search products"></form>');
+    app.querySelector(".shop-head").insertAdjacentHTML("beforeend", '<form class="nav-search inline" id="page-search" role="search"><input name="q" type="search" placeholder="Search designs" aria-label="Search products"></form>');
     const form = document.getElementById("page-search");
     form.elements.q.focus();
     form.addEventListener("submit", (event) => { event.preventDefault(); location.hash = `#/search/${encodeURIComponent(form.elements.q.value.trim())}`; });
@@ -766,7 +774,7 @@ function pageSearch(query) {
 }
 
 function pageDeals() {
-  pageList("deals", { title: "Deals of the day", kicker: "Offers", intro: store.settings.home_layout?.deals?.length ? "Our picks at launch prices." : "Eight designs at launch prices. A new set every day.", items: dealItems(), empty: "No deals right now. Check back soon.", chips: categoryChips("") });
+  pageList("deals", { title: "Deals of the day", kicker: "Offers", intro: store.settings.home_layout?.deals?.length ? "Our picks at launch prices." : "A few designs at launch prices. A new set every day.", items: dealItems(), empty: "No deals right now. Check back soon.", chips: categoryChips("") });
 }
 
 function pageWishlist() {
@@ -793,7 +801,8 @@ function pageProduct(slug) {
     // A printed tee whose colours have their own photos shows that colour's back and front; the model wears black.
     if (printed && c?.images?.length && colors.some((x) => x !== colors[0] && x.images?.length)) {
       const own = c.images.map((src, i) => ({ src, label: `${c.name} · ${["Back", "Front"][i] || `photo ${i + 1}`}` }));
-      if (p.model_image && c === colors[0]) own.splice(1, 0, { src: p.model_image, label: "On model" });
+      // The worn photo shows one colour; with another colour chosen it comes last and says which colour it is.
+      if (p.model_image) own.splice(c === colors[0] ? 1 : own.length, 0, { src: p.model_image, label: `Worn in ${colors[0].name}` });
       return own;
     }
     const list = [...(c?.images || []).map((src, i) => ({ src, label: `${c.name} photo ${i + 1}` })), ...fixedSlides];
@@ -951,7 +960,7 @@ function summary(lines) {
 function pageBag() {
   const lines = bagLines();
   if (!lines.length) {
-    app.innerHTML = `<section class="section first empty"><h2>Your bag is empty</h2><p class="muted">A new graphic drops every day. Go find yours.</p><div class="row"><a class="btn primary" href="#/shop">Start shopping</a><a class="btn" href="#/wishlist">Open your wishlist</a></div></section>`;
+    app.innerHTML = `<section class="section first empty"><h2>Your bag is empty</h2><p class="muted">Find the one that gets your hours.</p><div class="row"><a class="btn primary" href="#/shop">Start shopping</a><a class="btn" href="#/wishlist">Open your wishlist</a></div></section>`;
     return;
   }
   app.innerHTML = `<section class="section first two">
@@ -1628,7 +1637,7 @@ function setTitle(page, arg, arg2) {
   const category = page === "c" && store.categories.find((c) => c.slug === decodeURIComponent(arg));
   const name = product ? `${product.name} ${product.category === "hoodie" ? "Hoodie" : "Graphic Tee"}, ${money(product.price_inr)}`
     : category ? [decodeURIComponent(arg2), category.name].filter(Boolean).join(" | ")
-      : page === "shop" ? decodeURIComponent(arg) || "Shop all tees and hoodies"
+      : page === "shop" ? decodeURIComponent(arg) || "Shop everything"
         : { search: "Search", deals: "Deals of the day", wishlist: "Your wishlist", bag: "Your bag", checkout: "Checkout", orders: "My orders", account: "My profile", help: "Help and FAQ", membership: "Membership", pay: "Pay for your order", games: "Play and win" }[page];
   document.title = name ? `${name} | Wear.AfterHours™` : HOME_TITLE;
   document.querySelector('meta[name="description"]').content = product ? `${product.tagline} ${product.description}`.slice(0, 160) : category?.tagline || HOME_ABOUT;

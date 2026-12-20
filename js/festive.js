@@ -90,18 +90,25 @@ function startSnow(hero) {
 }
 
 /* ---------- home page section ---------- */
+/** The season's own collection, or the first few everyday designs when it has none. Devotional designs are never used to sell Christmas. */
+export function festivePicks(products) {
+  const own = products.filter((p) => p.collection === FESTIVE.collection);
+  return (own.length ? own : products.filter((p) => p.collection !== "Devotional")).slice(0, 4);
+}
+
 export function festiveHome(products) {
   if (!isFestive()) return "";
-  const picks = products.filter((p) => p.collection === FESTIVE.collection).slice(0, 4);
+  const picks = festivePicks(products);
+  const own = picks[0]?.collection === FESTIVE.collection;
   const ny = season() === "newyear";
   return `<section class="section festive-home">
     <div class="festive-hero">
       <div>
         <span class="kicker">${ny ? "New Year" : "Christmas"} at AfterHours</span>
-        <h2>${ny ? "New year. Same night owl." : "Holiday Hours are here."}</h2>
+        <h2>${ny ? "New year. Same night owl." : own ? "Holiday Hours are here." : "Gifts for night owls."}</h2>
         <p class="lead">${ny ? "Start the year in something that gets your hours." : "A gift for the friend who's always awake."} Use <b>${CODE}</b> for ${FESTIVE.offer}, and play a game every day for a coupon.</p>
         <div class="countdown" data-countdown role="timer" aria-live="off" aria-label="Time left until the offer ends on 5 January"></div>
-        <div class="row"><a class="btn primary" href="#/shop/Holiday%20Hours">Shop Holiday Hours</a><a class="btn" href="#/games">Play &amp; win</a></div>
+        <div class="row"><a class="btn primary" href="${own ? "#/shop/Holiday%20Hours" : "#/shop"}">${own ? "Shop Holiday Hours" : "Shop the tees"}</a><a class="btn" href="#/games">Play &amp; win</a></div>
         <details class="offer-terms"><summary>Offer and prize details</summary><p>${esc(FESTIVE.terms)}</p><p>Every game play wins one prize: 5% off (up to ₹100), free shipping, or, about once in 100 plays, ₹300 off orders over ₹999. One play per game per day.</p></details>
       </div>
       <div class="festive-gifts" aria-hidden="true">${giftSvg("#1f5a41", "#e6b955")}${giftSvg("#b3261e", "#efe6d6")}${giftSvg("#e6b955", "#1f5a41")}</div>

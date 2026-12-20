@@ -36,7 +36,7 @@ export const DEFAULT_HOW = {
 export const DEFAULT_PRICING = { kicker: "Pricing", title: "Prices at a glance", hidden: [], shipping: true };
 export const SHIPPING_TILE = "__shipping";
 
-const DEFAULT_HERO = { kicker: "Graphic tees for night people", line1: "Made for", line2: "after hours.", text: "Original graphic tees, printed the moment you order. A new design drops every day.", product: "" };
+const DEFAULT_HERO = { kicker: "Graphic tees for night people", line1: "Made for", line2: "after hours.", text: "Original graphic tees, printed the moment you order.", product: "" };
 
 /** Fills in anything not saved yet, so new sections appear without a data change. */
 export function homeLayout(saved) {

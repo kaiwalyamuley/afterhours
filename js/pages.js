@@ -89,7 +89,7 @@ export function drawPages(body, ctx) {
       </section>
       <section class="panel pg-card">
         <h3>Deals of the day</h3>
-        <p class="muted small">Tick the products for the Deals page and the home page row. Leave all unticked for eight offers that change every day.</p>
+        <p class="muted small">Tick the products for the Deals page and the home page row. Leave all unticked for a few offers that change every day.</p>
         <div class="pick-list">${live.filter((p) => p.compare_at_inr > p.price_inr).map((p) => `<label class="check"><input type="checkbox" data-deal="${esc(p.slug)}" ${layout.deals.includes(p.slug) ? "checked" : ""}><span>${esc(p.name)} <small class="muted">${esc(p.collection)}</small></span></label>`).join("") || '<p class="muted small">No product has a price before discount.</p>'}</div>
       </section>
       <section class="panel pg-card">
