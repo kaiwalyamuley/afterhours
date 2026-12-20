@@ -282,4 +282,44 @@ async function liveApi() {
   };
 }
 
-export const api = DEMO ? await (await import("./demo.js")).demoApi() : await liveApi();
+/* A visitor who isn't signed in only reads public data, so the first page never waits for the full client library.
+   Everything else (signing in, orders, the console) loads it when first needed. */
+const signedIn = () => {
+  try {
+    return Object.keys(localStorage).some((k) => /^sb-.+-auth-token/.test(k)) || /[?&](code|error)=/.test(location.search) || /access_token=/.test(location.hash);
+  } catch { return true; }
+};
+const PUBLIC = {
+  products: "products?select=*&order=sort",
+  categories: "categories?select=*&order=sort",
+  settings: "store_settings?select=*&id=eq.1",
+  reviews: "product_reviews?select=id,product_id,rating,comment,reviewer_name,rewarded,created_at&status=eq.published&order=created_at.desc&limit=1000",
+  tiers: "membership_tiers?select=*&order=min_orders",
+};
+function quickApi() {
+  let full;
+  const client = () => (full ??= liveApi().catch((error) => { full = null; throw error; }));
+  const headers = { apikey: SUPABASE_KEY, "Content-Type": "application/json" };
+  const read = async (name) => {
+    const early = globalThis.__early?.[name]; // started by index.html before this file arrived
+    if (early) delete globalThis.__early[name];
+    const reply = (await early) || await fetch(`${SUPABASE_URL}/rest/v1/${PUBLIC[name]}`, { headers });
+    if (!reply.ok) throw new Error("The store didn't answer. Please try again in a moment.");
+    const rows = await reply.json();
+    return name === "settings" ? rows[0] : rows;
+  };
+  const quick = {
+    async currentProfile() { return null; },
+    async onAuthChange() { /* signing in leaves the page, and the full client takes over on return */ },
+    async logVisit({ visitor, session, path, source, device }) {
+      await fetch(`${SUPABASE_URL}/rest/v1/rpc/log_visit`, { method: "POST", headers, keepalive: true,
+        body: JSON.stringify({ p_visitor: visitor, p_session: session, p_path: path, p_source: source, p_device: device, p_signed_in: false }) });
+    },
+    ...Object.fromEntries(Object.keys(PUBLIC).map((name) => [name, () => read(name)])),
+  };
+  return new Proxy(quick, {
+    get: (target, name) => (name in target || typeof name !== "string" || name === "then" ? target[name] : async (...args) => (await client())[name](...args)),
+  });
+}
+
+export const api = DEMO ? await (await import("./demo.js")).demoApi() : signedIn() ? await liveApi() : quickApi();

@@ -1,52 +1,67 @@
 // Christmas and New Year season: festive look, campaign banner, home section and the prize games.
 // Everything here switches itself off after 5 January 2027 (India time); the server closes the games then too.
+// The dates live in js/seasons.js.
 import { esc } from "./ui.js";
+import { SEASONS, currentSeason, now } from "./seasons.js";
 
-const START = Date.parse("2026-12-18T00:00:00+05:30");
-const END = Date.parse("2027-01-05T23:59:59+05:30");
-const NEW_YEAR_FROM = Date.parse("2026-12-26T00:00:00+05:30");
-const CODE = "XMAS15";
+const FESTIVE = SEASONS.find((s) => s.id === "festive");
+const END = Date.parse(FESTIVE.end);
+const CODE = FESTIVE.code;
 
-export const isFestive = (now = Date.now()) => now >= START && now <= END;
-export const season = (now = Date.now()) => (now >= NEW_YEAR_FROM ? "newyear" : "christmas");
+export const isFestive = () => currentSeason()?.id === "festive";
+export const season = () => (now() >= Date.parse(FESTIVE.newYearFrom) ? "newyear" : "christmas");
 const shortDate = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
 /* ---------- the look ---------- */
-let snowStop = null;
 export function applyFestive() {
   const on = isFestive();
   document.documentElement.classList.toggle("festive", on);
   document.documentElement.classList.toggle("newyear", on && season() === "newyear");
   let bar = document.getElementById("festive-bar");
-  if (!on) { bar?.remove(); snowStop?.(); snowStop = null; return; }
-  if (!bar) {
-    const text = season() === "newyear"
-      ? `New Year sale: <b>${CODE}</b> for 15% off (up to ₹200) till 5 Jan`
-      : `Christmas sale: <b>${CODE}</b> for 15% off (up to ₹200) till 5 Jan`;
+  if (!on) { bar?.remove(); return; }
+  if (bar?.dataset.season !== season()) {
+    bar?.remove();
     document.getElementById("nav").insertAdjacentHTML("beforebegin",
-      `<div id="festive-bar" class="festive-bar"><span>${text}</span><a href="#/games">Play &amp; win prizes →</a></div>`);
+      `<div id="festive-bar" class="festive-bar" data-season="${season()}"><span>${season() === "newyear" ? "New Year" : "Christmas"} sale: <b>${CODE}</b> for ${FESTIVE.offer} till ${FESTIVE.lastDay}</span><a href="#/games">Play &amp; win prizes →</a></div>`);
   }
-  if (!snowStop) snowStop = startSnow();
 }
 
-/** Light snowfall behind the page. Stops for people who prefer less motion and when the tab is hidden. */
-function startSnow() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+/** Brings the festive hero to life: light snow behind its text, and the countdown. Both stop when the hero leaves the page. */
+export function bindFestive(root) {
+  const hero = root.querySelector(".festive-hero");
+  if (!hero) return;
+  const clock = hero.querySelector("[data-countdown]");
+  const tick = () => {
+    if (!clock.isConnected) return clearInterval(timer);
+    const left = Math.max(0, Math.floor((END - now()) / 1000));
+    const parts = [[Math.floor(left / 86400), "days"], [Math.floor(left / 3600) % 24, "hours"], [Math.floor(left / 60) % 60, "min"], [left % 60, "sec"]];
+    clock.innerHTML = parts.map(([n, word]) => `<span><b>${String(n).padStart(2, "0")}</b><small>${word}</small></span>`).join("");
+  };
+  const timer = setInterval(tick, 1000);
+  tick();
+  startSnow(hero);
+}
+
+/** Light snowfall inside the hero, behind its text. Not drawn for people who prefer less motion; pauses off screen. */
+function startSnow(hero) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const canvas = document.createElement("canvas");
   canvas.className = "snow";
   canvas.setAttribute("aria-hidden", "true");
-  document.body.prepend(canvas);
+  hero.prepend(canvas);
   const ctx = canvas.getContext("2d");
   let w = 0, h = 0, raf = 0;
   const flakes = [];
   const size = () => {
-    w = canvas.width = innerWidth;
-    h = canvas.height = innerHeight;
-    const want = Math.round(Math.min(90, w / 14));
+    w = canvas.width = hero.clientWidth;
+    h = canvas.height = hero.clientHeight;
+    const want = Math.round(Math.min(60, w / 14));
     while (flakes.length < want) flakes.push({ x: Math.random() * w, y: Math.random() * h, r: 0.8 + Math.random() * 2.2, s: 0.3 + Math.random() * 0.9, d: Math.random() * 6 });
     flakes.length = want;
   };
+  let seen = true;
   const tick = () => {
+    if (!canvas.isConnected) return stop();
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = "rgba(255,255,255,.7)";
     for (const f of flakes) {
@@ -60,33 +75,36 @@ function startSnow() {
     }
     raf = requestAnimationFrame(tick);
   };
-  const visibility = () => { cancelAnimationFrame(raf); if (!document.hidden) raf = requestAnimationFrame(tick); };
-  size();
-  addEventListener("resize", size);
-  document.addEventListener("visibilitychange", visibility);
-  raf = requestAnimationFrame(tick);
-  return () => {
+  const visibility = () => { cancelAnimationFrame(raf); if (!document.hidden && seen) raf = requestAnimationFrame(tick); };
+  const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; visibility(); });
+  const stop = () => {
     cancelAnimationFrame(raf);
+    watch.disconnect();
     removeEventListener("resize", size);
     document.removeEventListener("visibilitychange", visibility);
-    canvas.remove();
   };
+  size();
+  watch.observe(canvas);
+  addEventListener("resize", size);
+  document.addEventListener("visibilitychange", visibility);
 }
 
 /* ---------- home page section ---------- */
 export function festiveHome(products) {
   if (!isFestive()) return "";
-  const picks = products.filter((p) => p.collection === "Holiday Hours").slice(0, 4);
+  const picks = products.filter((p) => p.collection === FESTIVE.collection).slice(0, 4);
   const ny = season() === "newyear";
   return `<section class="section festive-home">
     <div class="festive-hero">
       <div>
         <span class="kicker">${ny ? "New Year" : "Christmas"} at AfterHours</span>
         <h2>${ny ? "New year. Same night owl." : "Holiday Hours are here."}</h2>
-        <p class="lead">Our Christmas &amp; New Year collection is out. Use <b>${CODE}</b> for 15% off (up to ₹200), and play a game every day for a prize. Ends 5 January.</p>
+        <p class="lead">${ny ? "Start the year in something that gets your hours." : "A gift for the friend who's always awake."} Use <b>${CODE}</b> for ${FESTIVE.offer}, and play a game every day for a coupon.</p>
+        <div class="countdown" data-countdown role="timer" aria-live="off" aria-label="Time left until the offer ends on 5 January"></div>
         <div class="row"><a class="btn primary" href="#/shop/Holiday%20Hours">Shop Holiday Hours</a><a class="btn" href="#/games">Play &amp; win</a></div>
+        <details class="offer-terms"><summary>Offer and prize details</summary><p>${esc(FESTIVE.terms)}</p><p>Every game play wins one prize: 5% off (up to ₹100), free shipping, or, about once in 100 plays, ₹300 off orders over ₹999. One play per game per day.</p></details>
       </div>
-      <div class="festive-gifts" aria-hidden="true">${giftSvg("#ff6a13", "#d4a64a")}${giftSvg("#efe6d6", "#ff6a13")}${giftSvg("#d4a64a", "#efe6d6")}</div>
+      <div class="festive-gifts" aria-hidden="true">${giftSvg("#1f5a41", "#e6b955")}${giftSvg("#b3261e", "#efe6d6")}${giftSvg("#e6b955", "#1f5a41")}</div>
     </div>
     ${picks.length ? `<div class="row-of-4 festive-picks" data-festive-picks></div>` : ""}
   </section>`;
@@ -122,7 +140,7 @@ export async function pageGames(deps) {
           : `<button class="btn primary" data-play="${id}" ${store.profile ? "" : "disabled"}>Play</button>`}
       </article>`).join("")}</div>
       <div id="game-stage"></div>
-      <details class="panel game-rules"><summary>Prizes and rules</summary><ul class="small muted">
+      <details class="panel game-rules" open><summary>Prizes and rules</summary><ul class="small muted">
         <li>Every play wins one prize: 5% off (up to ₹100), free shipping, or, about once in 100 plays, ₹300 off orders over ₹999.</li>
         <li>One play per game per day, per account, until 5 January 2027. Prizes are decided by our server at random.</li>
         <li>Each prize is a coupon for your account only, usable once by 5 January 2027. One coupon per order.</li>

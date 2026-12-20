@@ -5,7 +5,8 @@ import { mountSide, drawSide, sideToggle } from "./side.js";
 import { homeLayout, DEFAULT_LOOKBOOK, SHIPPING_TILE } from "./home-layout.js";
 import { charactersSection, bindCharacters } from "./characters.js";
 import { CUSTOMER_REASONS, SUPPORT_TOPICS } from "./reasons.js";
-import { applyFestive, festiveHome, isFestive, pageGames } from "./festive.js";
+import { applyFestive, bindFestive, festiveHome, isFestive, pageGames } from "./festive.js";
+import { currentSeason, endedCollections, onSeasonChange, today } from "./seasons.js";
 
 const app = document.getElementById("app");
 const store = { profile: null, products: [], categories: [], settings: { shipping_inr: 79, free_shipping_over: 1499 }, activeOrders: 0, reviews: [], tiers: [] };
@@ -121,6 +122,13 @@ document.addEventListener("click", (event) => {
   toggleWish(button.dataset.wish);
 });
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg>';
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-flip]");
+  if (!button) return;
+  event.preventDefault();
+  const on = button.closest(".card-art").classList.toggle("flipped");
+  button.setAttribute("aria-pressed", String(on));
+});
 const heartButton = (p, extra = "") => `<button type="button" class="wish ${extra} ${isWished(p.id) ? "on" : ""}" data-wish="${esc(p.id)}" aria-pressed="${isWished(p.id)}" aria-label="Save ${esc(p.name)} to wishlist">${HEART}</button>`;
 
 function totals(lines) {
@@ -191,11 +199,20 @@ const shippingText = () => {
 
 const hasUpi = () => Boolean(store.settings.upi_id);
 const hasCod = () => store.settings.cod_enabled !== false;
+const advanceAmount = () => Number(store.settings.advance_inr) || 99;
+/** Cash on delivery in one honest sentence, following the store's payment settings. */
+const codText = () => {
+  const fee = Number(store.settings.cod_fee_inr) || 0;
+  const noFee = "No extra COD fee is charged.";
+  if (hasUpi() && hasCod()) return `Pay by UPI, or choose cash on delivery: pay a small UPI advance of ${money(advanceAmount())} now and the rest when it arrives, or pay it all on delivery. ${fee ? `Paying it all on delivery adds a ${money(fee)} cash handling fee.` : noFee}`;
+  if (hasUpi()) return `Pay by UPI, or choose cash on delivery with a small UPI advance of ${money(advanceAmount())}. The advance covers the COD charges. ${noFee} Pay the remaining amount on delivery.`;
+  return `Pay in cash when it arrives. ${fee ? `A ${money(fee)} cash handling fee is added.` : noFee}`;
+};
 const paymentText = () => (hasUpi() && hasCod() ? "UPI or cash on delivery" : hasUpi() ? "UPI" : "Cash on delivery");
 
 function drawCustomerSide() {
   const s = store.settings;
-  const info = s.support_phone ? [{ label: "Helpline", value: s.support_phone, href: `tel:${s.support_phone.replace(/\s/g, "")}` }] : [];
+  const info = s.support_phone ? [{ label: "Helpline", value: `+91 ${storeWhatsApp()}`, href: `tel:${s.support_phone.replace(/\s/g, "")}` }] : [];
   const collectionsOf = (slug) => [...new Set(inCategory(slug).map((p) => p.collection))];
   drawSide({
     account: store.profile && { name: store.profile.full_name, email: store.profile.email, tag: "View and edit profile", href: "#/account" },
@@ -220,16 +237,21 @@ function drawFooter() {
   document.getElementById("footer").innerHTML = `<div class="foot">
     <div class="foot-brand">${wordmark()}
       <p class="muted">${esc(store.settings.home_layout?.footer_text || "Original graphic tees for night people, printed after you order. A new design drops every day.")}</p>
-      ${s.business_address ? `<p class="muted small">Wear.AfterHours™, ${esc(s.business_address)}</p>` : ""}
+      ${s.business_name || s.business_address ? `<p class="muted small">${esc([s.business_name || "Wear.AfterHours™", s.business_address].filter(Boolean).join(", "))}</p>` : ""}
+      ${s.gstin ? `<p class="muted small">GSTIN: ${esc(s.gstin)}</p>` : ""}
     </div>
     <nav class="foot-col" aria-label="Shop"><strong>Shop</strong>${liveCategories().map((c) => `<a href="${categoryPath(c.slug)}">${esc(c.name)}</a>`).join("")}<a href="#/shop">Everything</a><a href="tees/">All tees, one page</a><a href="hoodies/">All hoodies, one page</a></nav>
-    <nav class="foot-col" aria-label="Help"><strong>Help</strong><a href="#/orders">My orders</a><a href="#/help">Contact us</a>
-      <a href="privacy.html">Privacy Policy</a>
-      ${s.instagram_url ? `<a href="${esc(s.instagram_url)}" target="_blank" rel="noopener">Instagram</a>` : ""}
+    <nav class="foot-col" aria-label="Help"><strong>Help</strong><a href="#/orders">My orders</a><a href="returns.html">Returns &amp; Exchange</a><a href="shipping.html">Shipping Policy</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy Policy</a></nav>
+    <nav class="foot-col" aria-label="Contact"><strong>Contact</strong><a href="#/help">Help and FAQ</a>
+      ${storeWhatsApp() ? `<a href="${esc(waLink("Hi Wear.AfterHours! I have a question."))}" target="_blank" rel="noopener">WhatsApp +91 ${esc(storeWhatsApp())}</a>` : ""}
+      ${s.support_email ? `<a href="mailto:${esc(s.support_email)}">${esc(s.support_email)}</a>` : ""}
+      ${s.instagram_url ? `<a href="${esc(s.instagram_url)}" target="_blank" rel="noopener">Instagram ${esc(instagramName())}</a>` : ""}
     </nav>
     <p class="foot-legal muted small">© ${new Date().getFullYear()} Wear.AfterHours™. Pay by ${esc(paymentText())}.</p>
   </div>`;
 }
+
+const instagramName = () => `@${(store.settings.instagram_url || "").replace(/[?#].*$/, "").replace(/\/$/, "").split("/").pop()}`;
 
 const paymentTrust = () => {
   if (hasUpi() && hasCod()) return ["Pay your way", "Pay by UPI, or cash when it arrives."];
@@ -316,6 +338,7 @@ function card(p) {
       ${heartButton(p)}
       ${art}
       ${off && !soon ? `<span class="off-badge">${off}% off</span>` : ""}
+      ${art.includes("side b") ? '<button type="button" class="flip-btn" data-flip aria-pressed="false">Other side</button>' : ""}
     </div>
     <div class="card-info">
       <span class="card-cat">${esc(categoryOf(p).name)}</span>
@@ -353,7 +376,7 @@ function pricing(layout) {
 /** The newest collection, shown big: its story, a count, and three people wearing it. */
 function spotlight() {
   const groups = {};
-  visible().filter((p) => p.model_image).forEach((p) => (groups[p.collection] ||= []).push(p));
+  visible().filter((p) => p.model_image && !endedCollections().includes(p.collection)).forEach((p) => (groups[p.collection] ||= []).push(p));
   const [name, worn] = Object.entries(groups).filter(([, items]) => items.length >= 3)
     .sort((a, b) => Math.max(...b[1].map((p) => p.sort)) - Math.max(...a[1].map((p) => p.sort)))[0] || [];
   if (!name) return "";
@@ -480,10 +503,21 @@ function categories() {
   </section>`;
 }
 
+/** A short sale list, not the whole shop: the owner's picks, or eight offers that change every day, hoodies included. */
+function dealItems() {
+  const onSale = visible().filter((p) => p.status === "live" && offPct(p) > 0);
+  const picks = (store.settings.home_layout?.deals || []).map((slug) => onSale.find((p) => p.slug === slug)).filter(Boolean);
+  if (picks.length) return picks;
+  const day = Math.floor(Date.parse(today()) / 86400000);
+  const turn = (list, n) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(day * n + i) % list.length]);
+  const hoodies = turn(onSale.filter((p) => p.category === "hoodie"), 2);
+  return [...turn(onSale.filter((p) => p.category !== "hoodie"), 8 - hoodies.length), ...hoodies].sort((a, b) => offPct(b) - offPct(a));
+}
+
 function deals() {
-  const items = visible().filter((p) => p.status === "live" && offPct(p) > 0).sort((a, b) => offPct(b) - offPct(a)).slice(0, 8);
+  const items = dealItems();
   if (!items.length) return "";
-  return `<section class="section deals"><div class="head"><span class="kicker">Up to ${offPct(items[0])}% off</span><h2>Deals of the day</h2><a class="more" href="#/deals">See all</a></div>
+  return `<section class="section deals"><div class="head"><span class="kicker">Up to ${Math.max(...items.map(offPct))}% off</span><h2>Deals of the day</h2><a class="more" href="#/deals">See all</a></div>
     <div class="scroller">${items.map(card).join("")}</div></section>`;
 }
 
@@ -496,7 +530,7 @@ function featured(layout) {
 const memberStrip = () => {
   const tiers = activeTiers();
   if (!tiers.length) return "";
-  return `<a class="strip member-strip" href="#/membership"><span class="mono">Members</span><strong>Save up to ${Math.max(...tiers.map((t) => t.discount_pct))}% on every order</strong><span class="muted">See how</span></a>`;
+  return `<a class="strip member-strip" href="#/membership"><span class="mono">Members</span><strong>Save up to ${Math.max(...tiers.map((t) => t.discount_pct))}% on every order</strong><span class="muted">${tiers.map((t) => `${esc(t.name)} ${t.discount_pct}% after ${t.min_orders} orders`).join(" · ")}</span></a>`;
 };
 
 async function pageMembership() {
@@ -549,7 +583,11 @@ async function pageHome() {
   const layout = homeLayout(store.settings.home_layout);
   const latestSort = (name) => Math.max(...visible().filter((p) => p.collection === name).map((p) => p.sort));
   const newestFirst = [...new Set(visible().map((p) => p.collection))].sort((a, b) => latestSort(b) - latestSort(a));
-  const chosen = newestFirst.filter((name) => layout.collections.includes(name));
+  // A season's collection comes first while the season runs, and takes an ordinary place afterwards.
+  const ended = endedCollections();
+  const seasonal = currentSeason()?.collection;
+  const chosen = newestFirst.filter((name) => layout.collections.includes(name) && !ended.includes(name))
+    .sort((a, b) => (b === seasonal) - (a === seasonal));
   // A home row needs four tees to fill its width; smaller collections still show in the shop and the deals rail.
   const full = (name) => visible().filter((p) => p.collection === name).length >= 4;
   const pool = chosen.length ? chosen : newestFirst;
@@ -577,10 +615,11 @@ async function pageHome() {
     pricing: () => pricing(layout),
     how: () => howItWorks(layout),
   };
-  app.innerHTML = `${layout.banner.on && layout.banner.text ? `<p class="announce">${esc(layout.banner.text)}</p>` : ""}${festiveHome(visible())}${hero(layout)}<div id="strip"></div>
+  app.innerHTML = `${layout.banner.on && layout.banner.text && (!layout.banner.until || today() <= layout.banner.until) ? `<p class="announce">${esc(layout.banner.text)}</p>` : ""}${festiveHome(visible())}${hero(layout)}<div id="strip"></div>
     ${layout.sections.filter((s) => s.on).map((s) => parts[s.id]?.() || "").join("")}`;
   const festivePicks = app.querySelector("[data-festive-picks]");
   if (festivePicks) festivePicks.innerHTML = grid(visible().filter((p) => p.collection === "Holiday Hours").slice(0, 4));
+  bindFestive(app);
   bindBanners();
   if (app.querySelector(".family")) bindCharacters(app, shoppable, layout.characters, calm);
   const lookbookStrip = app.querySelector(".lookbook");
@@ -727,7 +766,7 @@ function pageSearch(query) {
 }
 
 function pageDeals() {
-  pageList("deals", { title: "Deals of the day", kicker: "Offers", intro: "Everything on sale right now, biggest savings first.", items: visible().filter((p) => offPct(p) > 0).sort((a, b) => offPct(b) - offPct(a)), empty: "No deals right now. Check back soon.", chips: categoryChips("") });
+  pageList("deals", { title: "Deals of the day", kicker: "Offers", intro: store.settings.home_layout?.deals?.length ? "Our picks at launch prices." : "Eight designs at launch prices. A new set every day.", items: dealItems(), empty: "No deals right now. Check back soon.", chips: categoryChips("") });
 }
 
 function pageWishlist() {
@@ -747,13 +786,15 @@ function pageProduct(slug) {
   // Printed tees with real photos show those (back, then front) instead of the drawn tee.
   const teePhotos = printed && p.gallery?.length ? p.gallery.map((src, i) => ({ src, label: ["Back", "Front"][i] || `Photo ${i + 1}` })) : null;
   const fixedSlides = teePhotos || (printed ? [{ side: "back", label: "Back" }, { side: "front", label: "Front" }] : []);
-  if (p.model_image) fixedSlides.unshift({ src: p.model_image, label: "On model" });
+  // The back print is what the customer is buying, so it always comes first; the worn photo is next.
+  if (p.model_image) fixedSlides.splice(1, 0, { src: p.model_image, label: "On model" });
   if (!teePhotos) (p.gallery || []).forEach((src, i) => fixedSlides.push({ src, label: `Photo ${i + 1}` }));
   const slidesFor = (c) => {
     // A printed tee whose colours have their own photos shows that colour's back and front; the model wears black.
     if (printed && c?.images?.length && colors.some((x) => x !== colors[0] && x.images?.length)) {
-      return [...(p.model_image && c === colors[0] ? [{ src: p.model_image, label: "On model" }] : []),
-        ...c.images.map((src, i) => ({ src, label: `${c.name} · ${["Back", "Front"][i] || `photo ${i + 1}`}` }))];
+      const own = c.images.map((src, i) => ({ src, label: `${c.name} · ${["Back", "Front"][i] || `photo ${i + 1}`}` }));
+      if (p.model_image && c === colors[0]) own.splice(1, 0, { src: p.model_image, label: "On model" });
+      return own;
     }
     const list = [...(c?.images || []).map((src, i) => ({ src, label: `${c.name} photo ${i + 1}` })), ...fixedSlides];
     return list.length ? list : [{ art: true, label: p.name }];
@@ -771,9 +812,11 @@ function pageProduct(slug) {
   const assure = [
     printed ? (colors.length > 1 ? `Printed to order in ${colors.length} colours, with the print made for each colour` : `Printed to order on a ${(colors[0]?.name || "black").toLowerCase()} ${p.category === "hoodie" ? "hoodie" : "tee"}`) : "Checked by hand and packed with care",
     single ? "One size, nothing to choose" : "",
-    `Pay by ${paymentText()} (shipping ${shippingText()})`,
-    store.settings.delivery_note || "",
+    codText(),
+    `Shipping ${shippingText()}. ${store.settings.delivery_note || ""}`.trim(),
+    "Easy returns within 5 days of delivery. Defective print? We replace or refund.",
   ].filter(Boolean);
+  const trust = ["5-day returns", hasCod() || hasUpi() ? "COD available" : "", /100% cotton/i.test(care) ? "100% cotton" : ""].filter(Boolean);
   const section = (id, title, body, open = false) => (body ? `<details class="pd-sec" ${open ? "open" : ""}><summary>${title}</summary><div class="pd-body">${body}</div></details>` : "");
   app.innerHTML = `<nav class="crumbs" aria-label="Breadcrumb"><a href="#/">Home</a><span>/</span><a href="${categoryPath(cat.slug)}">${esc(cat.name)}</a><span>/</span><span>${esc(p.name)}</span></nav>
   <section class="section first pdp ${printed ? "is-tee" : "is-photo"}">
@@ -794,13 +837,14 @@ function pageProduct(slug) {
       <div class="sizes">${p.sizes.map((s, i) => `<button class="size ${i === Math.min(1, p.sizes.length - 1) ? "on" : ""}" data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}
       <div class="row buy-row">${live ? '<button class="btn primary" id="add">Add to bag</button>' : '<p class="notice">Coming soon</p>'}<button class="btn wish-btn ${isWished(p.id) ? "on" : ""}" data-wish="${esc(p.id)}" aria-pressed="${isWished(p.id)}">${HEART}<span>Wishlist</span></button></div>
       ${live ? '<button class="linkish buy-now" id="buy">Buy now</button>' : ""}
+      <ul class="trust-row">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+      <ul class="assure">${assure.map((t) => `<li>${esc(t)}</li>`).join("")}<li><a href="returns.html">Returns &amp; Exchange</a> · <a href="#/help">Help</a>${storeWhatsApp() ? ` · <a href="${esc(waLink(`Hi Wear.AfterHours! I have a question about ${p.name}: ${shareUrl(p)}`))}" target="_blank" rel="noopener">Ask on WhatsApp</a>` : ""}</li></ul>
       <div class="pd">
         ${section("details", "Product details", p.description ? `<p class="desc">${esc(p.description)}</p>` : "", true)}
         ${section("specs", "Specifications", specs.length ? `<dl class="facts">${specs.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>` : "", true)}
-        ${section("fit", "Size and fit", sizeFit ? `<p>${esc(sizeFit)}</p>` : "")}
-        ${section("care", "Material and care", care ? `<p>${esc(care)}</p>` : "")}
+        ${section("care", "Material and care", care ? `<p>${esc(care)}</p>` : "", true)}
+        ${section("fit", "Size and fit", sizeFit ? `<p>${esc(sizeFit)}</p>` : "", true)}
       </div>
-      <ul class="assure">${assure.map((t) => `<li>${esc(t)}</li>`).join("")}<li>Questions? <a href="#/help">Contact us</a></li></ul>
     </div>
   </section>
   <section class="section reviews" id="reviews-section">
@@ -812,7 +856,6 @@ function pageProduct(slug) {
   const stage = document.getElementById("stage");
   const thumbs = document.getElementById("thumbs");
   let current = 0;
-  let holdUntil = 0;
   const showSlide = (index) => {
     current = index;
     stage.innerHTML = slideView(slides[index]);
@@ -829,25 +872,12 @@ function pageProduct(slug) {
   thumbs.addEventListener("click", (event) => {
     const button = event.target.closest("[data-slide]");
     if (!button) return;
-    holdUntil = Date.now() + 10000;
     showSlide(Number(button.dataset.slide));
   });
   document.getElementById("rating-link")?.addEventListener("click", (event) => {
     event.preventDefault();
     document.getElementById("reviews-section").scrollIntoView({ behavior: calm ? "auto" : "smooth" });
   });
-  if (!calm && slides.length > 1) {
-    const gallery = app.querySelector(".gallery");
-    let hovering = false;
-    gallery.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") hovering = true; });
-    gallery.addEventListener("pointerleave", () => { hovering = false; });
-    gallery.addEventListener("touchstart", () => { holdUntil = Date.now() + 8000; }, { passive: true });
-    const timer = setInterval(() => {
-      if (!stage.isConnected) return clearInterval(timer);
-      if (document.hidden || hovering || Date.now() < holdUntil) return;
-      showSlide((current + 1) % slides.length);
-    }, 3500);
-  }
   let size = single ? (p.sizes?.[0] || FREE_SIZE) : p.sizes[Math.min(1, p.sizes.length - 1)];
   app.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => {
     size = b.dataset.s;
@@ -863,7 +893,6 @@ function pageProduct(slug) {
     slides = slidesFor(color);
     current = 0;
     drawThumbs();
-    holdUntil = Date.now() + 10000;
     showSlide(0);
   }));
   document.getElementById("size-guide")?.addEventListener("click", () => showSizeGuide(size, p));
@@ -903,14 +932,14 @@ function showSizeGuide(selected, p) {
   const cm = (inches) => Math.round(Number(inches) * 2.54);
   openModal(`<h2>Size guide</h2>
     <p class="muted small">${word} measurements in inches, with centimetres in brackets. Allow up to 1 inch of variation.</p>
-    <div class="size-table-wrap"><table class="size-table">
+    <div class="size-table-wrap"><table class="size-table size-guide-table">
       <thead><tr><th>Size</th><th>Fits chest</th><th>${word} chest</th><th>Length</th><th>Shoulder</th></tr></thead>
       <tbody>${chart.map((r) => `<tr class="${r.size === selected ? "on" : ""}"><th>${esc(r.size)}</th><td>${esc(r.fits)}</td><td>${esc(r.chest)} <small>(${cm(r.chest)})</small></td><td>${esc(r.length)} <small>(${cm(r.length)})</small></td><td>${esc(r.shoulder)} <small>(${cm(r.shoulder)})</small></td></tr>`).join("")}</tbody>
     </table></div>
     <ul class="assure">
       <li>Fits chest is your body measurement around the fullest part of your chest.</li>
-      <li>${word} chest is the measurement around the ${word.toLowerCase()}, just below the arms.${hoodie ? " Hoodies are cut oversized, so take your usual size." : ""}</li>
-      <li>Between two sizes? Choose the larger one for a relaxed fit.</li>
+      <li>${word} chest is the measurement around the ${word.toLowerCase()}, just below the arms.</li>
+      <li>Take your usual size for the intended oversized look, or size down for a regular fit.</li>
     </ul>`);
 }
 
@@ -1123,6 +1152,7 @@ async function pageCheckout() {
       <fieldset class="pay-opts" id="pay-opts">${optionsHtml()}</fieldset>
       <p class="error" id="form-error" hidden></p>
       <button class="btn primary wide" id="place">Place order</button>
+      <ul class="pay-badges" aria-label="Payment and security">${[hasUpi() ? "UPI" : "", hasCod() || hasUpi() ? "Cash on delivery" : "", "Encrypted connection", "5-day returns"].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
     </form>
     <aside class="panel">
       ${lines.map((l) => `<p class="row-between"><span>${esc(l.product.name)}${l.choice ? ` · ${esc(l.choice.name)}` : ""} · ${esc(l.size === FREE_SIZE ? "Free size" : l.size)} × ${l.quantity}</span><span>${money(l.quantity * l.product.price_inr)}</span></p>`).join("")}
@@ -1130,6 +1160,8 @@ async function pageCheckout() {
       <ul class="assure">
         <li>We confirm every payment before we prepare your order.</li>
         <li>If we decline a paid order, we refund your payment.</li>
+        <li>${esc(codText())}</li>
+        <li>Returns within 5 days of delivery. <a href="returns.html">Returns &amp; Exchange</a></li>
         <li>Your details are only used to deliver this order. <a href="privacy.html">Privacy policy</a></li>
       </ul>
     </aside>
@@ -1257,7 +1289,7 @@ function paymentOptions(lines, couponDiscount = 0, memberPct = 0) {
     const discount = Math.floor(net * (s.prepaid_discount_pct || 0) / 100);
     options.push({ id: "prepaid", title: "Pay in full by UPI", note: discount ? `Save ${money(discount)}. Nothing to pay at delivery.` : "Nothing to pay at delivery.", discount, total: full - discount, now: full - discount });
     const advance = Math.min(s.advance_inr || 99, full);
-    options.push({ id: "advance", title: `Pay ${money(advance)} advance by UPI`, note: `Pay ${money(full - advance)} in cash at delivery.`, discount: 0, total: full, now: advance });
+    options.push({ id: "advance", title: `Pay ${money(advance)} advance by UPI`, note: `Cash on delivery: pay the remaining ${money(full - advance)} when it arrives.`, discount: 0, total: full, now: advance });
   }
   const codFee = Number(s.cod_fee_inr) || 0;
   if (hasCod()) options.push({ id: "cod", title: "Cash on delivery", note: codFee ? `Pay the full amount when it arrives. Includes a ${money(codFee)} cash handling fee.` : "Pay the full amount when it arrives.", discount: 0, codFee, total: full + codFee, now: 0 });
@@ -1439,19 +1471,22 @@ async function pageOrders() {
 function faq() {
   const s = store.settings;
   const items = [
-    ["How do I pay?", hasUpi() && hasCod() ? "By UPI when you order, with a small advance, or in cash when your parcel arrives." : hasUpi() ? "By UPI when you order. We confirm your payment before we prepare your order." : "Cash on delivery. You pay the delivery partner when your parcel arrives, and there is nothing to pay online."],
+    ["How do I pay?", `${codText()}${hasUpi() ? " We confirm UPI payments before we prepare your order." : ""}`],
     ...(hasUpi() ? [["What if my order is declined after I pay?", "We refund your UPI payment."]] : []),
     ...(liveCategories().some((c) => c.art === "saree") ? [["Are sarees free size?", "Yes. A saree drapes to fit every body, so there is no size to choose. Each product page lists the length and whether a blouse piece is included."],
     ["Is a blouse piece included?", "It depends on the saree. Look for Blouse piece in the product details. When included, it comes unstitched so your tailor can fit it to you."]] : []),
     ["When is my tee printed?", "Each tee is printed after we accept your order, so it is made just for you."],
-    ["How do I choose my tee size?", "Open the Size guide on any tee page and match your chest measurement. If you are between two sizes, choose the larger one for a relaxed fit."],
+    ["How do I choose my tee size?", "Open the Size guide on any tee page and match your chest measurement. Take your usual size for the intended oversized look, or size down for a regular fit."],
     ["Can I cancel my order?", `Yes, from your orders page, until we accept it. After that we start preparing it${s.support_phone || s.support_email ? ", so please contact us quickly" : ""}.`],
     ["How do I follow my order?", "Sign in and open My orders. You will see each stage, and a tracking number once it is dispatched."],
-    ["What does shipping cost?", `${shippingText()}.${hasCod() && Number(s.cod_fee_inr) ? ` Cash on delivery orders have an extra ${money(s.cod_fee_inr)} cash handling fee${hasUpi() ? ", which you avoid by paying by UPI" : ""}.` : ""}`],
+    ["What does shipping cost?", `${shippingText()}.`],
     ["Why do I sign in with Google?", "So only you can see your orders. We receive your name, email and profile picture, and never your Google password."],
   ];
   if (s.delivery_note) items.splice(2, 0, ["How long does delivery take?", s.delivery_note]);
-  if (s.return_policy) items.push(["What is your return and exchange policy?", s.return_policy]);
+  const tiers = activeTiers();
+  if (tiers.length) items.push(["How does membership work?", `It's free and automatic. ${tiers.map((t) => `${t.name}: ${t.discount_pct}% off every order after ${t.min_orders} delivered orders`).join(". ")}.`]);
+  if (currentSeason()?.terms) items.push(["What are the festive offer terms?", currentSeason().terms]);
+  items.push(["What is your return and exchange policy?", `${s.return_policy || "Returns are accepted within 5 days of delivery."} The full policy is on our Returns & Exchange page, linked at the bottom of every page.`]);
   return items.map(([q, a]) => `<details class="faq"><summary>${esc(q)}</summary><p class="muted">${esc(a)}</p></details>`).join("");
 }
 
@@ -1459,10 +1494,10 @@ async function pageHelp() {
   const s = store.settings;
   const digits = (s.support_phone || "").replace(/\D/g, "").slice(-10);
   const ways = [
-    digits && ["Call us", s.support_phone, `tel:+91${digits}`],
-    digits && ["WhatsApp", "Message us on WhatsApp", `https://wa.me/91${digits}`],
+    digits && ["Call us", `+91 ${digits}`, `tel:+91${digits}`],
+    digits && ["WhatsApp", `+91 ${digits}`, `https://wa.me/91${digits}`],
     s.support_email && ["Email", s.support_email, `mailto:${s.support_email}`],
-    s.instagram_url && ["Instagram", "Message our page", s.instagram_url],
+    s.instagram_url && ["Instagram", instagramName(), s.instagram_url],
   ].filter(Boolean);
   const formOrPrompt = store.profile
     ? `<form id="help-form" class="form">
@@ -1483,7 +1518,7 @@ async function pageHelp() {
       <div class="panel"><div class="head"><h3>Send us a message</h3></div>${formOrPrompt}</div>
       <div><div class="head"><h3>Common questions</h3></div>${faq()}</div>
     </div>
-    ${s.business_address ? `<div class="panel seller"><span class="mono muted">Seller details</span><p><strong>Wear.AfterHours™</strong><br>${esc(s.business_address)}</p></div>` : ""}
+    ${s.business_address || s.gstin ? `<div class="panel seller"><span class="mono muted">Seller details</span><p><strong>${esc(s.business_name || "Wear.AfterHours™")}</strong>${s.business_address ? `<br>${esc(s.business_address)}` : ""}${s.gstin ? `<br>GSTIN: ${esc(s.gstin)}` : ""}</p></div>` : ""}
   </section>`;
   document.getElementById("help-signin")?.addEventListener("click", () => signInModal("Sign in to send us a message."));
   const form = document.getElementById("help-form");
@@ -1530,6 +1565,9 @@ function orderMessage(o) {
 }
 
 /** The floating chat button: its message mentions the product when there is one on screen. */
+/** The product's own plain page, which shows its photo and name when shared. */
+const shareUrl = (p) => (["tee", "hoodie"].includes(p.category) ? `https://wearafterhours.store/${p.category === "tee" ? "tees" : "hoodies"}/${p.slug}/` : `https://wearafterhours.store/#/p/${p.slug}`);
+
 function drawWhatsApp(page, arg) {
   let fab = document.getElementById("wa-fab");
   const digits = storeWhatsApp();
@@ -1540,7 +1578,7 @@ function drawWhatsApp(page, arg) {
   }
   const product = page === "p" && visible().find((x) => x.slug === arg);
   fab.href = waLink(product
-    ? `Hi Wear.AfterHours! I have a question about ${product.name}: https://wearafterhours.store/#/p/${product.slug}`
+    ? `Hi Wear.AfterHours! I have a question about ${product.name}: ${shareUrl(product)}`
     : "Hi Wear.AfterHours! I have a question.");
 }
 
@@ -1582,12 +1620,28 @@ function countVisit(page, arg) {
   api.logVisit?.({ ...ids, path, device, signedIn: Boolean(store.profile) })?.catch(() => {});
 }
 
+/* ---------- page titles ---------- */
+const HOME_TITLE = document.title;
+const HOME_ABOUT = document.querySelector('meta[name="description"]').content;
+function setTitle(page, arg, arg2) {
+  const product = page === "p" && visible().find((x) => x.slug === arg);
+  const category = page === "c" && store.categories.find((c) => c.slug === decodeURIComponent(arg));
+  const name = product ? `${product.name} ${product.category === "hoodie" ? "Hoodie" : "Graphic Tee"}, ${money(product.price_inr)}`
+    : category ? [decodeURIComponent(arg2), category.name].filter(Boolean).join(" | ")
+      : page === "shop" ? decodeURIComponent(arg) || "Shop all tees and hoodies"
+        : { search: "Search", deals: "Deals of the day", wishlist: "Your wishlist", bag: "Your bag", checkout: "Checkout", orders: "My orders", account: "My profile", help: "Help and FAQ", membership: "Membership", pay: "Pay for your order", games: "Play and win" }[page];
+  document.title = name ? `${name} | Wear.AfterHours™` : HOME_TITLE;
+  document.querySelector('meta[name="description"]').content = product ? `${product.tagline} ${product.description}`.slice(0, 160) : category?.tagline || HOME_ABOUT;
+}
+
 /* ---------- router ---------- */
 async function route() {
   const [, page = "", arg = "", arg2 = ""] = (location.hash || "#/").split("/");
   if (page === "sarees" || page === "tees") return location.replace(`#/c/${page === "sarees" ? "saree" : "tee"}${arg ? `/${arg}` : ""}`);
   countVisit(page, arg);
   applyFestive();
+  setTitle(page, arg, arg2);
+  document.body.dataset.page = page || "home";
   drawWhatsApp(page, arg);
   if (!sessionStorage.getItem("ah_welcomed") && bag.length) {
     sessionStorage.setItem("ah_welcomed", "1");
@@ -1642,10 +1696,42 @@ function welcome() {
   if (consumeLogin() && store.profile) playLogin({ name: firstName() });
 }
 
+/* The last catalogue this browser saw, so a returning visitor gets the page at once while the latest loads. */
+const CACHE = "ah_catalogue";
+const CACHED = ["products", "categories", "settings", "reviews", "tiers"];
+const snapshot = () => JSON.stringify(Object.fromEntries(CACHED.map((k) => [k, store[k]])));
+const canCache = () => !DEMO && !PREVIEW && !store.profile;
+function restoreCatalogue() {
+  const page = location.hash.split("/")[1] || "";
+  if (!canCache() || ["bag", "checkout", "pay"].includes(page)) return null;
+  try {
+    const text = localStorage.getItem(CACHE);
+    const saved = JSON.parse(text);
+    if (!saved?.products?.length || !saved.settings) return null;
+    Object.assign(store, saved);
+    setCategories(store.categories);
+    return text;
+  } catch { return null; }
+}
+const keepCatalogue = () => {
+  try { if (canCache()) localStorage.setItem(CACHE, snapshot()); else localStorage.removeItem(CACHE); } catch { /* storage is full or off */ }
+};
+
 async function boot() {
   document.getElementById("demo-bar").hidden = !DEMO;
   store.profile = await api.currentProfile();
-  await refresh();
+  const cached = restoreCatalogue();
+  if (cached) {
+    refresh().then(() => {
+      keepCatalogue();
+      if (snapshot() !== cached) { drawFooter(); if (!document.querySelector(".modal") && scrollY < 300) route(); }
+    }).catch(() => {});
+  } else {
+    await refresh();
+    keepCatalogue();
+  }
+  // Never redraw a half-filled checkout; only its colours change there.
+  onSeasonChange(() => (["checkout", "pay"].includes(location.hash.split("/")[1]) ? applyFestive() : route()));
   mountSide("store", false);
   drawFooter();
   bindTilt(app);

@@ -19,7 +19,7 @@ export const DEFAULT_LOOKBOOK = Array.from({ length: 12 }, (_, i) => ({ src: `as
 export const DEFAULT_TRUST = [
   { auto: "payment", title: "Pay your way", text: "Pay by UPI, or cash when it arrives.", on: true },
   { title: "Checked by hand", text: "Every piece is checked for colour, finish and fit before it ships.", on: true },
-  { title: "Tees printed for you", text: "Custom tees go to print after your order is accepted.", on: true },
+  { title: "Tees printed for you", text: "Graphic tees go to print after your order is accepted.", on: true },
   { title: "Cancel before we accept", text: "Cancel an unpaid order yourself, or contact us about a paid one.", on: true },
   { title: "Follow every step", text: "See it move from accepted to printing to delivered.", on: true },
   { title: "Safe Google sign-in", text: "We never see or store your Google password.", on: true },
@@ -48,7 +48,7 @@ export function homeLayout(saved) {
     if (!sections.some((s) => s.id === id)) sections.splice(Math.min(index, sections.length), 0, { id, on: true });
   });
   return {
-    banner: { on: false, text: "", ...(value.banner || {}) },
+    banner: { on: false, text: "", until: "", ...(value.banner || {}) },
     hero: { ...DEFAULT_HERO, ...(value.hero || {}) },
     banners: value.banners || [],
     lookbook: value.lookbook || [],
@@ -60,6 +60,7 @@ export function homeLayout(saved) {
     footer_text: value.footer_text || "",
     sections,
     collections: value.collections || [],
+    deals: value.deals || [],
     trust: Array.isArray(value.trust) ? value.trust : structuredClone(DEFAULT_TRUST),
     how: { ...structuredClone(DEFAULT_HOW), ...(value.how || {}) },
     pricing: { ...structuredClone(DEFAULT_PRICING), ...(value.pricing || {}) },

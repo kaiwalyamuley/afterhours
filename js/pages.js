@@ -62,6 +62,7 @@ export function drawPages(body, ctx) {
     editor.innerHTML = `<section class="panel pg-card">
         <div class="row-between"><div><h3>Announcement bar</h3><p class="muted small">A one-line message at the top of the home page.</p></div>${toggle("data-banner-on", layout.banner.on, "Show the announcement bar")}</div>
         <input id="pg-banner" maxlength="120" placeholder="Example: Free shipping this Diwali" value="${esc(layout.banner.text)}">
+        <label class="field"><span>Last day to show it (optional)</span><input id="pg-banner-until" type="date" value="${esc(layout.banner.until || "")}"></label>
       </section>
       <section class="panel pg-card">
         <h3>Top of the page</h3>
@@ -87,6 +88,11 @@ export function drawPages(body, ctx) {
         <div class="pick-list">${live.map((p) => `<label class="check"><input type="checkbox" data-feature="${esc(p.slug)}" ${layout.featured.includes(p.slug) ? "checked" : ""}><span>${esc(p.name)} <small class="muted">${esc(p.collection)}</small></span></label>`).join("") || '<p class="muted small">Add products first.</p>'}</div>
       </section>
       <section class="panel pg-card">
+        <h3>Deals of the day</h3>
+        <p class="muted small">Tick the products for the Deals page and the home page row. Leave all unticked for eight offers that change every day.</p>
+        <div class="pick-list">${live.filter((p) => p.compare_at_inr > p.price_inr).map((p) => `<label class="check"><input type="checkbox" data-deal="${esc(p.slug)}" ${layout.deals.includes(p.slug) ? "checked" : ""}><span>${esc(p.name)} <small class="muted">${esc(p.collection)}</small></span></label>`).join("") || '<p class="muted small">No product has a price before discount.</p>'}</div>
+      </section>
+      <section class="panel pg-card">
         <h3>Scrolling text and footer</h3>
         <label class="field"><span>Scrolling words, one per line</span><textarea data-list="marquee" rows="3" placeholder="Leave empty to use your categories and offers">${esc(layout.marquee.join("\n"))}</textarea></label>
         <label class="field"><span>Footer line</span><input data-title="footer_text" maxlength="160" value="${esc(layout.footer_text)}" placeholder="Sarees for every celebration, custom tees printed after you order, and more on the way."></label>
@@ -105,6 +111,15 @@ export function drawPages(body, ctx) {
       layout.banner.text = event.target.value.trim();
       saveHome();
     });
+    editor.querySelector("#pg-banner-until").addEventListener("change", (event) => {
+      layout.banner.until = event.target.value;
+      saveHome(0);
+    });
+    editor.querySelectorAll("[data-deal]").forEach((input) => input.addEventListener("change", () => {
+      const slug = input.dataset.deal;
+      layout.deals = input.checked ? [...layout.deals, slug] : layout.deals.filter((x) => x !== slug);
+      saveHome(0);
+    }));
     editor.querySelectorAll("[data-hero]").forEach((input) => input.addEventListener("input", () => {
       layout.hero[input.dataset.hero] = input.value;
       saveHome();
@@ -365,15 +380,26 @@ export function drawPages(body, ctx) {
       </section>
       <section class="panel pg-card">
         <h3>Seller and policy</h3>
-        ${area("business_address", "Business address", "Shown on the Help page and footer", 2, 300)}
-        ${area("return_policy", "Return and exchange policy", "Example: Damaged sarees or wrongly printed tees are replaced if you contact us within 3 days of delivery.", 4, 1200)}
+        <div class="cols">${text("business_name", "Business name", "Shown in the footer and policies")}${text("gstin", "GSTIN", "15 characters, if you are registered")}</div>
+        ${area("business_address", "Business address", "Shown on the Help page, footer and policies", 2, 300)}
+        <div class="cols">
+          <label class="field"><span>Refund time after we check a return (working days)</span><input data-help="refund_days" type="number" min="1" max="30" step="1" value="${esc(settings.refund_days ?? "")}" placeholder="Not stated until you fill this"></label>
+          <label class="field"><span>Who pays return shipping?</span><select data-help="return_shipping">${[["", "Not stated yet"], ["store", "We pay"], ["customer", "The customer pays (we pay if it's faulty)"]].map(([v, l]) => `<option value="${v}" ${v === (settings.return_shipping || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+        </div>
+        ${area("return_policy", "Returns in short, for the FAQ (the full policy is the Returns page)", "Example: Returns within 5 days of delivery.", 4, 1200)}
       </section>`;
     editor.querySelectorAll("[data-help]").forEach((input) => input.addEventListener("change", () => {
       const name = input.dataset.help;
       const value = input.value.trim();
       if (name === "instagram_url" && value && !value.startsWith("https://")) return toast("The Instagram link must start with https://", "bad");
       if (name === "support_phone" && value && !/^(\+?91)?[6-9][0-9]{9}$/.test(value.replace(/[\s-]/g, ""))) return toast("Please enter a valid 10-digit helpline number", "bad");
-      persist({ [name]: value });
+      if (name === "gstin" && value && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(value.toUpperCase())) return toast("That doesn't look like a 15-character GSTIN", "bad");
+      if (name === "refund_days") {
+        const days = Number(value);
+        if (value && !(Number.isInteger(days) && days >= 1 && days <= 30)) return toast("Enter 1 to 30 working days", "bad");
+        return persist({ refund_days: value ? days : null });
+      }
+      persist({ [name]: name === "gstin" ? value.toUpperCase() : value });
     }));
   };
 
